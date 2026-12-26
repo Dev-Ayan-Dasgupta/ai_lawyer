@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'auth/auth_page.dart';
 import 'data/api_client.dart';
@@ -65,8 +66,8 @@ class CounselApp extends ConsumerWidget {
         seedColor: forest,
         surface: Colors.white,
       ),
-      fontFamily: 'Arial',
-      textTheme: const TextTheme(
+      fontFamily: GoogleFonts.nunito().fontFamily,
+      textTheme: GoogleFonts.nunitoTextTheme().copyWith(
         headlineSmall: TextStyle(
           color: ink,
           fontSize: 25,
@@ -1607,10 +1608,7 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
                 if (matter.caseNumber?.isNotEmpty == true)
                   Text(
                     matter.caseNumber!,
-                    style: const TextStyle(
-                      color: muted,
-                      fontFamily: 'monospace',
-                    ),
+                    style: const TextStyle(color: muted),
                   ),
                 if (matter.court?.isNotEmpty == true)
                   Text(matter.court!, style: const TextStyle(color: muted)),

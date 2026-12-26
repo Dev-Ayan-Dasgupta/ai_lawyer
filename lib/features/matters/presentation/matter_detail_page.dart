@@ -9,6 +9,7 @@ import '../../../core/widgets/page_frame.dart';
 import '../../../core/widgets/record_widgets.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../data/api_client.dart';
+import 'matter_story_tab.dart';
 
 class MatterDetailPage extends ConsumerStatefulWidget {
   const MatterDetailPage({super.key, required this.matterId});
@@ -151,6 +152,8 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
             const SizedBox(height: 18),
             if (selectedTab == 'Overview')
               _MatterOverview(matter: matter)
+            else if (selectedTab == 'Story')
+              MatterStoryTab(matter: matter)
             else
               SectionCard(
                 title: selectedTab,

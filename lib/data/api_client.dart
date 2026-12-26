@@ -139,6 +139,43 @@ class MatterDetail extends MatterRecord {
   );
 }
 
+class MatterStoryRecord {
+  const MatterStoryRecord({
+    required this.id,
+    required this.matterId,
+    required this.kind,
+    required this.title,
+    required this.billable,
+    required this.createdAt,
+    this.createdBy,
+    this.body,
+    this.eventAt,
+  });
+
+  final String id;
+  final String matterId;
+  final String kind;
+  final String title;
+  final String? body;
+  final bool billable;
+  final DateTime createdAt;
+  final DateTime? eventAt;
+  final String? createdBy;
+
+  factory MatterStoryRecord.fromJson(Map<String, dynamic> json) =>
+      MatterStoryRecord(
+        id: json['id'] as String,
+        matterId: json['matter_id'] as String,
+        createdBy: json['created_by'] as String?,
+        kind: json['kind'] as String,
+        title: json['title'] as String,
+        body: json['body'] as String?,
+        billable: json['billable'] as bool? ?? false,
+        eventAt: DateTime.tryParse(json['event_at'] as String? ?? ''),
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+      );
+}
+
 class ApiClient {
   ApiClient({Dio? dio})
     : dio =
@@ -249,6 +286,34 @@ class ApiClient {
   Future<MatterDetail> getMatter(String matterId) async {
     final response = await dio.get<Map<String, dynamic>>('/matters/$matterId');
     return MatterDetail.fromJson(response.data!);
+  }
+
+  Future<List<MatterStoryRecord>> getMatterStory(String matterId) async {
+    final response = await dio.get<List<dynamic>>('/matters/$matterId/story');
+    return response.data!
+        .map((row) => MatterStoryRecord.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<MatterStoryRecord> createMatterStory({
+    required String matterId,
+    required String kind,
+    required String title,
+    String? body,
+    bool billable = false,
+    DateTime? eventAt,
+  }) async {
+    final response = await dio.post<Map<String, dynamic>>(
+      '/matters/$matterId/story',
+      data: {
+        'kind': kind,
+        'title': title.trim(),
+        if (body != null) 'body': body.trim(),
+        'billable': billable,
+        if (eventAt != null) 'event_at': eventAt.toUtc().toIso8601String(),
+      },
+    );
+    return MatterStoryRecord.fromJson(response.data!);
   }
 
   Future<MatterRecord> createMatter({
@@ -420,4 +485,9 @@ final mattersProvider = FutureProvider.autoDispose<List<MatterRecord>>(
 final matterDetailProvider = FutureProvider.autoDispose
     .family<MatterDetail, String>(
       (ref, matterId) => ref.watch(apiClientProvider).getMatter(matterId),
+    );
+
+final matterStoryProvider = FutureProvider.autoDispose
+    .family<List<MatterStoryRecord>, String>(
+      (ref, matterId) => ref.watch(apiClientProvider).getMatterStory(matterId),
     );

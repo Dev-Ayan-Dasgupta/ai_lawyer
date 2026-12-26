@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -100,3 +101,24 @@ class MatterRead(BaseModel):
 
 class MatterDetailRead(MatterRead):
     client: ClientRead
+
+
+class MatterStoryCreate(BaseModel):
+    kind: Literal["note", "hearing"]
+    title: str = Field(min_length=1, max_length=240)
+    body: str | None = None
+    billable: bool = False
+    event_at: datetime | None = None
+
+
+class MatterStoryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    matter_id: str
+    created_by: str | None
+    kind: str
+    title: str
+    body: str | None
+    billable: bool
+    event_at: datetime | None
+    created_at: datetime

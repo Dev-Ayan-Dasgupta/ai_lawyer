@@ -9,12 +9,21 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db import get_db
-from app.models import AuditEvent, Client, Firm, FirmRole, Matter, PasswordResetToken, User
+from app.models import (
+    AuditEvent,
+    Client,
+    Firm,
+    FirmRole,
+    Matter,
+    MatterStoryEntry,
+    PasswordResetToken,
+    User,
+)
 from app.schemas import (
     AuthResponse,
     ClientCreate,
@@ -23,6 +32,8 @@ from app.schemas import (
     MatterCreate,
     MatterDetailRead,
     MatterRead,
+    MatterStoryCreate,
+    MatterStoryRead,
     PasswordResetConfirm,
     PasswordResetMessage,
     PasswordResetRequest,
@@ -295,6 +306,51 @@ def create_matter(payload: MatterCreate, user: CurrentUser, db: Db) -> Matter:
     db.commit()
     db.refresh(matter)
     return matter
+
+
+@router.get("/matters/{matter_id}/story", response_model=list[MatterStoryRead])
+def list_matter_story(matter_id: str, user: CurrentUser, db: Db) -> list[MatterStoryEntry]:
+    matter = db.scalar(select(Matter.id).where(Matter.id == matter_id, Matter.firm_id == user.firm_id))
+    if not matter:
+        raise HTTPException(status_code=404, detail="Matter not found in this firm")
+    return list(
+        db.scalars(
+            select(MatterStoryEntry)
+            .where(MatterStoryEntry.matter_id == matter_id, MatterStoryEntry.firm_id == user.firm_id)
+            .order_by(func.coalesce(MatterStoryEntry.event_at, MatterStoryEntry.created_at).desc())
+        )
+    )
+
+
+@router.post(
+    "/matters/{matter_id}/story", response_model=MatterStoryRead, status_code=201
+)
+def create_matter_story(
+    matter_id: str, payload: MatterStoryCreate, user: CurrentUser, db: Db
+) -> MatterStoryEntry:
+    matter = db.scalar(select(Matter.id).where(Matter.id == matter_id, Matter.firm_id == user.firm_id))
+    if not matter:
+        raise HTTPException(status_code=404, detail="Matter not found in this firm")
+    if payload.kind == "note" and not (payload.body or "").strip():
+        raise HTTPException(status_code=422, detail="A note must include some text")
+    if payload.kind == "hearing" and payload.event_at is None:
+        raise HTTPException(status_code=422, detail="A hearing must include a date")
+    entry = MatterStoryEntry(
+        firm_id=user.firm_id,
+        matter_id=matter_id,
+        created_by=user.id,
+        kind=payload.kind,
+        title=payload.title.strip(),
+        body=payload.body.strip() if payload.body else None,
+        billable=payload.billable,
+        event_at=payload.event_at,
+    )
+    db.add(entry)
+    db.flush()
+    audit(db, user, f"matter.story.{payload.kind}.created", "matter_story_entry", entry.id)
+    db.commit()
+    db.refresh(entry)
+    return entry
 
 
 @router.get("/health")

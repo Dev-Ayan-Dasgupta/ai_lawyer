@@ -13,6 +13,7 @@ from app.schemas import (
     ClientRead,
     LoginRequest,
     MatterCreate,
+    MatterDetailRead,
     MatterRead,
     RegisterRequest,
     UserInviteRequest,
@@ -170,6 +171,22 @@ def list_matters(user: CurrentUser, db: Db) -> list[Matter]:
         db.scalars(
             select(Matter).where(Matter.firm_id == user.firm_id).order_by(Matter.created_at.desc())
         )
+    )
+
+
+@router.get("/matters/{matter_id}", response_model=MatterDetailRead)
+def get_matter(matter_id: str, user: CurrentUser, db: Db) -> MatterDetailRead:
+    matter = db.scalar(select(Matter).where(Matter.id == matter_id, Matter.firm_id == user.firm_id))
+    if not matter:
+        raise HTTPException(status_code=404, detail="Matter not found in this firm")
+    client = db.scalar(
+        select(Client).where(Client.id == matter.client_id, Client.firm_id == user.firm_id)
+    )
+    if not client:
+        raise HTTPException(status_code=404, detail="Matter client not found in this firm")
+    return MatterDetailRead(
+        **MatterRead.model_validate(matter).model_dump(),
+        client=ClientRead.model_validate(client),
     )
 
 

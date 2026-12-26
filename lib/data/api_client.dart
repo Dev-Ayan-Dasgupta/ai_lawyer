@@ -89,6 +89,32 @@ class MatterRecord {
   );
 }
 
+class MatterDetail extends MatterRecord {
+  const MatterDetail({
+    required super.id,
+    required super.clientId,
+    required super.title,
+    required super.status,
+    required this.client,
+    super.court,
+    super.caseNumber,
+    super.matterType,
+  });
+
+  final ClientRecord client;
+
+  factory MatterDetail.fromJson(Map<String, dynamic> json) => MatterDetail(
+    id: json['id'] as String,
+    clientId: json['client_id'] as String,
+    title: json['title'] as String,
+    status: json['status'] as String,
+    court: json['court'] as String?,
+    caseNumber: json['case_number'] as String?,
+    matterType: json['matter_type'] as String?,
+    client: ClientRecord.fromJson(json['client'] as Map<String, dynamic>),
+  );
+}
+
 class ApiClient {
   ApiClient({Dio? dio})
     : dio =
@@ -172,6 +198,11 @@ class ApiClient {
     return response.data!
         .map((row) => MatterRecord.fromJson(row as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<MatterDetail> getMatter(String matterId) async {
+    final response = await dio.get<Map<String, dynamic>>('/matters/$matterId');
+    return MatterDetail.fromJson(response.data!);
   }
 
   Future<MatterRecord> createMatter({
@@ -288,3 +319,8 @@ final clientsProvider = FutureProvider.autoDispose<List<ClientRecord>>(
 final mattersProvider = FutureProvider.autoDispose<List<MatterRecord>>(
   (ref) => ref.watch(apiClientProvider).getMatters(),
 );
+
+final matterDetailProvider = FutureProvider.autoDispose
+    .family<MatterDetail, String>(
+      (ref, matterId) => ref.watch(apiClientProvider).getMatter(matterId),
+    );

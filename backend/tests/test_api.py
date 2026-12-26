@@ -81,6 +81,19 @@ def test_clients_and_matters_are_firm_scoped(client: TestClient) -> None:
     assert cross_tenant_matter.status_code == 404
     assert client.get("/api/v1/matters", headers=token_two).json() == []
 
+    own_matter = client.post(
+        "/api/v1/matters",
+        headers=token_one,
+        json={"title": "Sharma v State", "client_id": client_id, "court": "Bombay High Court"},
+    )
+    assert own_matter.status_code == 201
+    matter_id = own_matter.json()["id"]
+    detail = client.get(f"/api/v1/matters/{matter_id}", headers=token_one)
+    assert detail.status_code == 200
+    assert detail.json()["client"]["name"] == "Rohan Sharma"
+    assert detail.json()["court"] == "Bombay High Court"
+    assert client.get(f"/api/v1/matters/{matter_id}", headers=token_two).status_code == 404
+
 
 def test_member_creation_requires_owner_or_partner(client: TestClient) -> None:
     owner = register(client, "Firm", "owner@example.com")

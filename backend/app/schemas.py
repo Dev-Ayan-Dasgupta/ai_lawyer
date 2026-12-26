@@ -83,3 +83,7 @@ class MatterRead(BaseModel):
     matter_type: str | None
     status: str
     created_at: datetime
+
+
+class MatterDetailRead(MatterRead):
+    client: ClientRead

@@ -10,6 +10,7 @@ void main() => runApp(const ProviderScope(child: CounselApp()));
 const ink = Color(0xFF17251F);
 const forest = Color(0xFF205B45);
 const canvas = Color(0xFFF7F8F5);
+const muted = Color(0xFF78847D);
 
 final routerProvider = Provider<GoRouter>(
   (ref) => GoRouter(
@@ -37,6 +38,11 @@ final routerProvider = Provider<GoRouter>(
         routes: [
           GoRoute(path: '/', builder: (_, _) => const DashboardPage()),
           GoRoute(path: '/matters', builder: (_, _) => const MattersPage()),
+          GoRoute(
+            path: '/matters/:matterId',
+            builder: (_, state) =>
+                MatterDetailPage(matterId: state.pathParameters['matterId']!),
+          ),
           GoRoute(path: '/clients', builder: (_, _) => const ClientsPage()),
           GoRoute(path: '/calendar', builder: (_, _) => const CalendarPage()),
           GoRoute(path: '/ai', builder: (_, _) => const AiPage()),
@@ -798,6 +804,7 @@ class _MatterTable extends ConsumerWidget {
                 ].join(' · '),
                 status: recent[index].status,
                 tint: const Color(0xFFE9F1EB),
+                onTap: () => context.go('/matters/${recent[index].id}'),
               ),
             ],
           ],
@@ -814,78 +821,130 @@ class _MatterRow extends StatelessWidget {
     required this.type,
     required this.status,
     required this.tint,
+    this.onTap,
   });
   final String initials, name, type, status;
   final Color tint;
+  final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-    child: Row(
-      children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: tint,
-          child: Text(
-            initials,
-            style: const TextStyle(
-              fontSize: 9,
-              color: ink,
-              fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: tint,
+            child: Text(
+              initials,
+              style: const TextStyle(
+                fontSize: 9,
+                color: ink,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                type,
-                style: const TextStyle(color: Color(0xFF87938B), fontSize: 10),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFFEDF4EE),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            status,
-            style: const TextStyle(
-              color: forest,
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
+                const SizedBox(height: 3),
+                Text(
+                  type,
+                  style: const TextStyle(
+                    color: Color(0xFF87938B),
+                    fontSize: 10,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDF4EE),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              status,
+              style: const TextStyle(
+                color: forest,
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
 
-class MattersPage extends ConsumerWidget {
+class MattersPage extends ConsumerStatefulWidget {
   const MattersPage({super.key});
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MattersPage> createState() => _MattersPageState();
+}
+
+enum _MatterViewMode { list, cards, details }
+
+class _MattersPageState extends ConsumerState<MattersPage> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  String _statusFilter = 'All';
+  _MatterViewMode _viewMode = _MatterViewMode.list;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final matters = ref.watch(mattersProvider);
     final clients = ref.watch(clientsProvider);
+    final records = matters.valueOrNull ?? <MatterRecord>[];
+    final clientRecords = clients.valueOrNull ?? <ClientRecord>[];
+    final clientNames = {
+      for (final client in clientRecords) client.id: client.name,
+    };
+    final query = _query.trim().toLowerCase();
+    final filtered = records.where((matter) {
+      final isClosed = const {
+        'closed',
+        'resolved',
+        'archived',
+      }.contains(matter.status.toLowerCase());
+      if (_statusFilter == 'Active' && isClosed) return false;
+      if (_statusFilter == 'Closed' && !isClosed) return false;
+      if (query.isEmpty) return true;
+      return [
+        matter.title,
+        matter.caseNumber ?? '',
+        matter.court ?? '',
+        matter.matterType ?? '',
+        clientNames[matter.clientId] ?? '',
+      ].any((value) => value.toLowerCase().contains(query));
+    }).toList();
     return PageFrame(
       title: 'Matters',
-      subtitle: 'Manage your cases, documents and important dates.',
+      subtitle:
+          '${records.length} total · ${records.where((m) => !const {"closed", "resolved", "archived"}.contains(m.status.toLowerCase())).length} active',
       action: FilledButton.icon(
         onPressed: clients.isLoading
             ? null
@@ -905,53 +964,909 @@ class MattersPage extends ConsumerWidget {
           foregroundColor: Colors.white,
         ),
       ),
-      child: _SectionCard(
-        title: matters.hasValue
-            ? 'All matters  ·  ${matters.value!.length}'
-            : 'All matters',
-        child: matters.when(
-          loading: () => const _LoadingRecords(),
-          error: (error, _) => _RecordError(message: apiErrorMessage(error)),
-          data: (records) {
-            if (records.isEmpty) {
-              return const _EmptyRecords(
-                icon: Icons.folder_open_outlined,
-                title: 'No matters yet',
-                detail: 'Create a matter and link it to one of your clients.',
-              );
-            }
-            final clientNames = {
-              for (final client in clients.valueOrNull ?? <ClientRecord>[])
-                client.id: client.name,
-            };
-            return Column(
-              children: [
-                for (var index = 0; index < records.length; index++) ...[
-                  if (index > 0) const Divider(height: 1),
-                  _MatterRow(
-                    initials: _initials(
-                      clientNames[records[index].clientId] ?? 'M',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: 'Search by matter, client, court or case number',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close, size: 18),
                     ),
-                    name: records[index].title,
-                    type: [
-                      if (records[index].caseNumber?.isNotEmpty == true)
-                        records[index].caseNumber,
-                      if (records[index].court?.isNotEmpty == true)
-                        records[index].court,
-                      if (clientNames[records[index].clientId] != null)
-                        clientNames[records[index].clientId],
-                    ].join(' · '),
-                    status: records[index].status,
-                    tint: const Color(0xFFE9F1EB),
+            ),
+          ),
+          const SizedBox(height: 15),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final filter in const ['All', 'Active', 'Closed'])
+                ChoiceChip(
+                  label: Text(filter),
+                  selected: _statusFilter == filter,
+                  onSelected: (_) => setState(() => _statusFilter = filter),
+                ),
+              const SizedBox(width: 8),
+              SegmentedButton<_MatterViewMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: _MatterViewMode.list,
+                    label: Text('List'),
+                    icon: Icon(Icons.view_list_outlined),
+                  ),
+                  ButtonSegment(
+                    value: _MatterViewMode.cards,
+                    label: Text('Cards'),
+                    icon: Icon(Icons.grid_view_outlined),
+                  ),
+                  ButtonSegment(
+                    value: _MatterViewMode.details,
+                    label: Text('Details'),
+                    icon: Icon(Icons.subject_rounded),
                   ),
                 ],
+                selected: {_viewMode},
+                onSelectionChanged: (selection) =>
+                    setState(() => _viewMode = selection.first),
+                showSelectedIcon: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (matters.isLoading)
+            const _LoadingRecords()
+          else if (matters.hasError)
+            _RecordError(message: apiErrorMessage(matters.error!))
+          else if (records.isEmpty)
+            const _EmptyRecords(
+              icon: Icons.folder_open_outlined,
+              title: 'No matters yet',
+              detail: 'Create a matter and link it to one of your clients.',
+            )
+          else if (filtered.isEmpty)
+            const _EmptyRecords(
+              icon: Icons.search_off_rounded,
+              title: 'No matching matters',
+              detail: 'Try a different search or status filter.',
+            )
+          else if (_viewMode == _MatterViewMode.details)
+            Column(
+              children: filtered.map((matter) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _DetailedMatterCard(
+                    matter: matter,
+                    clientName: clientNames[matter.clientId] ?? 'Client',
+                    onTap: () => context.go('/matters/${matter.id}'),
+                  ),
+                );
+              }).toList(),
+            )
+          else if (_viewMode == _MatterViewMode.cards)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth < 650
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 16) / 2;
+                return Wrap(
+                  spacing: 16,
+                  runSpacing: 16,
+                  children: filtered.map((matter) {
+                    final clientName = clientNames[matter.clientId] ?? 'Client';
+                    return SizedBox(
+                      width: width,
+                      child: _MatterCard(
+                        matter: matter,
+                        clientName: clientName,
+                        onTap: () => context.go('/matters/${matter.id}'),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            )
+          else
+            _MatterBrowserTable(records: filtered, clientNames: clientNames),
+        ],
+      ),
+    );
+  }
+}
+
+class _MatterBrowserTable extends StatelessWidget {
+  const _MatterBrowserTable({required this.records, required this.clientNames});
+  final List<MatterRecord> records;
+  final Map<String, String> clientNames;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFE7EBE6)),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      children: [
+        if (MediaQuery.sizeOf(context).width > 650)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(18, 13, 18, 11),
+            child: Row(
+              children: [
+                Expanded(flex: 5, child: _TableLabel('MATTER')),
+                Expanded(flex: 3, child: _TableLabel('CLIENT')),
+                Expanded(flex: 4, child: _TableLabel('COURT / CASE')),
+                SizedBox(width: 95, child: _TableLabel('STATUS')),
               ],
-            );
-          },
+            ),
+          ),
+        if (MediaQuery.sizeOf(context).width > 650)
+          const Divider(height: 1, color: Color(0xFFEAEEEA)),
+        for (var index = 0; index < records.length; index++) ...[
+          if (index > 0) const Divider(height: 1, color: Color(0xFFEAEEEA)),
+          _MatterBrowserRow(
+            matter: records[index],
+            clientName: clientNames[records[index].clientId] ?? 'Client',
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _TableLabel extends StatelessWidget {
+  const _TableLabel(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Text(
+    label,
+    style: const TextStyle(
+      color: Color(0xFF89948C),
+      fontSize: 10,
+      letterSpacing: .9,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+}
+
+class _MatterBrowserRow extends StatelessWidget {
+  const _MatterBrowserRow({required this.matter, required this.clientName});
+  final MatterRecord matter;
+  final String clientName;
+
+  @override
+  Widget build(BuildContext context) {
+    final courtCase = [
+      if (matter.court?.isNotEmpty == true) matter.court,
+      if (matter.caseNumber?.isNotEmpty == true) matter.caseNumber,
+    ].join(' · ');
+    final wide = MediaQuery.sizeOf(context).width > 650;
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: () => context.go('/matters/${matter.id}'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: wide
+              ? Row(
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF5EEE7),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: const Icon(
+                              Icons.gavel_rounded,
+                              size: 17,
+                              color: Color(0xFF9A6136),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  matter.title,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: ink,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  matter.matterType ?? 'Matter',
+                                  style: const TextStyle(
+                                    color: Color(0xFF87938B),
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        clientName,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF53625A),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 4,
+                      child: Text(
+                        courtCase.isEmpty ? 'Not set' : courtCase,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF647169),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 95,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _StatusPill(status: matter.status),
+                      ),
+                    ),
+                  ],
+                )
+              : _MatterRow(
+                  initials: _initials(clientName),
+                  name: matter.title,
+                  type: [
+                    clientName,
+                    courtCase,
+                  ].where((text) => text.isNotEmpty).join(' · '),
+                  status: matter.status,
+                  tint: const Color(0xFFF5EEE7),
+                ),
         ),
       ),
     );
   }
+}
+
+class _MatterCard extends StatelessWidget {
+  const _MatterCard({
+    required this.matter,
+    required this.clientName,
+    required this.onTap,
+  });
+  final MatterRecord matter;
+  final String clientName;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFE7EBE6)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.gavel_rounded,
+                  size: 18,
+                  color: Color(0xFF9A6136),
+                ),
+                const Spacer(),
+                _StatusPill(status: matter.status),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              matter.title,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              clientName,
+              style: const TextStyle(color: Color(0xFF647169), fontSize: 12),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              [matter.court, matter.caseNumber]
+                  .whereType<String>()
+                  .where((value) => value.isNotEmpty)
+                  .join(' · '),
+              style: const TextStyle(color: Color(0xFF87938B), fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _DetailedMatterCard extends StatelessWidget {
+  const _DetailedMatterCard({
+    required this.matter,
+    required this.clientName,
+    required this.onTap,
+  });
+  final MatterRecord matter;
+  final String clientName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final caseDetails = [
+      if (matter.matterType?.isNotEmpty == true) matter.matterType,
+      if (matter.caseNumber?.isNotEmpty == true) matter.caseNumber,
+    ].join(' · ');
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFE7EBE6)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 17, 18, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            matter.title,
+                            style: const TextStyle(
+                              color: ink,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _StatusPill(status: matter.status),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      caseDetails.isEmpty ? 'Matter' : caseDetails,
+                      style: const TextStyle(
+                        color: Color(0xFF7B887F),
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 30,
+                      runSpacing: 14,
+                      children: [
+                        _MatterFact(
+                          icon: Icons.person_outline_rounded,
+                          label: 'Client',
+                          value: clientName,
+                        ),
+                        _MatterFact(
+                          icon: Icons.account_balance_outlined,
+                          label: 'Court',
+                          value: matter.court?.isNotEmpty == true
+                              ? matter.court!
+                              : 'Not set',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _MatterDateFact(
+                            label: 'Next hearing',
+                            value: 'Not scheduled',
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _MatterDateFact(
+                            label: 'Deadlines',
+                            value: 'Not tracked yet',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: Color(0xFFEAEEEA)),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      clientName,
+                      style: const TextStyle(
+                        color: Color(0xFF68766E),
+                        fontSize: 11,
+                      ),
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'Open matter',
+                      style: TextStyle(
+                        color: forest,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward, color: forest, size: 14),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MatterFact extends StatelessWidget {
+  const _MatterFact({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 240,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: const Color(0xFF718077), size: 17),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: Color(0xFF87938B), fontSize: 10),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _MatterDateFact extends StatelessWidget {
+  const _MatterDateFact({required this.label, required this.value});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF8F9F7),
+      border: Border.all(color: const Color(0xFFE9EDE9)),
+      borderRadius: BorderRadius.circular(9),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+            color: Color(0xFF87938B),
+            fontSize: 9,
+            letterSpacing: .7,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Color(0xFF53625A),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class MatterDetailPage extends ConsumerStatefulWidget {
+  const MatterDetailPage({super.key, required this.matterId});
+  final String matterId;
+
+  @override
+  ConsumerState<MatterDetailPage> createState() => _MatterDetailPageState();
+}
+
+class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
+  String selectedTab = 'Overview';
+
+  static const tabs = [
+    'Overview',
+    'Story',
+    'Files',
+    'Billing',
+    'Drafts',
+    'Tasks',
+    'Playbook',
+    'Contacts',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = ref.watch(matterDetailProvider(widget.matterId));
+    return PageFrame(
+      title: detail.valueOrNull?.title ?? 'Matter details',
+      subtitle: detail.valueOrNull?.caseNumber ?? 'Case workspace',
+      action: OutlinedButton.icon(
+        onPressed: () => context.go('/matters'),
+        icon: const Icon(Icons.arrow_back, size: 16),
+        label: const Text('All matters'),
+      ),
+      child: detail.when(
+        loading: () => const _LoadingRecords(),
+        error: (error, _) => _RecordError(message: apiErrorMessage(error)),
+        data: (matter) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    matter.title,
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 25,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: null,
+                  icon: const Icon(Icons.ios_share_outlined, size: 16),
+                  label: const Text('Share with client'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _StatusPill(status: matter.status),
+                if (matter.matterType?.isNotEmpty == true)
+                  Text(
+                    matter.matterType!,
+                    style: const TextStyle(color: muted),
+                  ),
+                if (matter.caseNumber?.isNotEmpty == true)
+                  Text(
+                    matter.caseNumber!,
+                    style: const TextStyle(
+                      color: muted,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                if (matter.court?.isNotEmpty == true)
+                  Text(matter.court!, style: const TextStyle(color: muted)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8F2),
+                border: Border.all(color: const Color(0xFFF5D7C2)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.event_outlined,
+                    color: Color(0xFFB45C24),
+                    size: 19,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'No hearing date recorded',
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text(
+                    'Calendar tracking is coming next',
+                    style: TextStyle(color: muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final tab in tabs)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: TextButton(
+                        onPressed: () => setState(() => selectedTab = tab),
+                        style: TextButton.styleFrom(
+                          foregroundColor: selectedTab == tab ? forest : muted,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(7),
+                            ),
+                          ),
+                          side: selectedTab == tab
+                              ? const BorderSide(color: forest)
+                              : BorderSide.none,
+                        ),
+                        child: Text(tab),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: 18),
+            if (selectedTab == 'Overview')
+              _MatterOverview(matter: matter)
+            else
+              _SectionCard(
+                title: selectedTab,
+                child: _EmptyRecords(
+                  icon: switch (selectedTab) {
+                    'Files' => Icons.description_outlined,
+                    'Tasks' => Icons.checklist_outlined,
+                    'Contacts' => Icons.people_outline,
+                    _ => Icons.inbox_outlined,
+                  },
+                  title: '$selectedTab are not set up yet',
+                  detail: 'This workspace section will be available as CounselOS adds matter collaboration tools.',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MatterOverview extends StatelessWidget {
+  const _MatterOverview({required this.matter});
+  final MatterDetail matter;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 900;
+      final main = Column(
+        children: [
+          _SectionCard(
+            title: 'Hearings',
+            trailing: const Icon(
+              Icons.calendar_month_outlined,
+              color: muted,
+              size: 18,
+            ),
+            child: const _EmptyRecords(
+              icon: Icons.event_available_outlined,
+              title: 'No hearing dates yet',
+              detail: 'Hearing dates will appear here when they are added to this matter.',
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Deadlines',
+            child: const _EmptyRecords(
+              icon: Icons.schedule_outlined,
+              title: 'No deadlines yet',
+              detail: 'Track matter deadlines here once task and calendar tools are available.',
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Matter information',
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                spacing: 28,
+                runSpacing: 18,
+                children: [
+                  _DetailValue(
+                    label: 'Court',
+                    value: matter.court ?? 'Not set',
+                  ),
+                  _DetailValue(
+                    label: 'Case number',
+                    value: matter.caseNumber ?? 'Not set',
+                  ),
+                  _DetailValue(
+                    label: 'Matter type',
+                    value: matter.matterType ?? 'Not set',
+                  ),
+                  _DetailValue(label: 'Status', value: matter.status),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Documents',
+            child: const _EmptyRecords(
+              icon: Icons.description_outlined,
+              title: 'No matter documents yet',
+              detail: 'Documents added to this matter will be organized here.',
+            ),
+          ),
+        ],
+      );
+      final side = Column(
+        children: [
+          _SectionCard(
+            title: 'Client',
+            child: _ClientRow(
+              name: matter.client.name,
+              detail: [matter.client.email, matter.client.phone]
+                  .whereType<String>()
+                  .where((value) => value.isNotEmpty)
+                  .join(' · '),
+              initials: _initials(matter.client.name),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Matter notes',
+            child: const _EmptyRecords(
+              icon: Icons.sticky_note_2_outlined,
+              title: 'No notes yet',
+              detail: 'Notes and updates for this matter will show here.',
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Team access',
+            child: const _EmptyRecords(
+              icon: Icons.group_outlined,
+              title: 'No teammates assigned',
+              detail: 'Team assignments will be managed from this panel.',
+            ),
+          ),
+        ],
+      );
+      if (!wide) {
+        return Column(children: [main, const SizedBox(height: 14), side]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 7, child: main),
+          const SizedBox(width: 16),
+          Expanded(flex: 3, child: side),
+        ],
+      );
+    },
+  );
+}
+
+class _DetailValue extends StatelessWidget {
+  const _DetailValue({required this.label, required this.value});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 190,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+            color: Color(0xFF87938B),
+            fontSize: 10,
+            letterSpacing: .8,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          value,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+  final String status;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEDF4EE),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      status,
+      style: const TextStyle(
+        color: forest,
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class ClientsPage extends ConsumerWidget {

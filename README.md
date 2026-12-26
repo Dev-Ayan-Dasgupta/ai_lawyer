@@ -46,6 +46,7 @@ Open `http://localhost:5001`. The app uses `http://localhost:8000/api/v1` by def
 - `GET/POST /api/v1/users` list and add firm users (owner/partner only).
 - `GET/POST /api/v1/clients` list and create clients within the caller's firm.
 - `GET/POST /api/v1/matters` list and create matters; client ownership is checked against the caller's firm.
+- `GET /api/v1/matters/{matter_id}` returns matter and linked client details only when the matter belongs to the caller's firm.
 - `GET /api/v1/health` is a liveness endpoint.
 
 ## Architecture decisions
@@ -54,7 +55,7 @@ Open `http://localhost:5001`. The app uses `http://localhost:8000/api/v1` by def
 - **Identity:** stateless short-lived HS256 access tokens; passwords use salted PBKDF2-HMAC-SHA256. Production should move to managed identity or rotated signing keys and add refresh-token/session revocation.
 - **Persistence:** SQLAlchemy 2 models with Alembic-managed schema changes; no runtime `create_all`.
 - **Audit:** sensitive create operations append an audit event in the same transaction as the business record.
-- **Frontend:** Flutter Web first, with Riverpod, GoRouter and Dio. Signup/login, client/matter lists and create forms, and dashboard client/matter counts use the API. Hearings and tasks show empty states until those records are implemented.
+- **Frontend:** Flutter Web first, with Riverpod, GoRouter and Dio. Signup/login, client/matter lists and create forms, and dashboard client/matter counts use the API. Matters support search, status filters, list/cards/details views and a matter detail route. Hearing dates and tasks show empty states until those records are implemented.
 - **AI and integrations:** no model calls or external integration claims in this milestone. Add provider-neutral AI and integration ports after core identity and matter workflows are stable. Require explicit approval for external communications and other consequential actions.
 
 ## Initial data model

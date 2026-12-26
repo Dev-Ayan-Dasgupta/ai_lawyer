@@ -26,7 +26,7 @@ Current routes cover signup/login, firm member listing/creation, client listing/
 
 ## Frontend
 
-Flutter Web is the initial surface. The app uses Material 3, GoRouter for route composition, Riverpod for state and Dio for API requests. Firm signup and login issue a bearer token held in memory. Client and matter lists/forms and dashboard client/matter counts are API-backed. Hearing and task panels show empty states until those records are implemented. The next frontend milestone is team management and persistent secure sessions.
+Flutter Web is the initial surface. The app uses Material 3, GoRouter for route composition, Riverpod for state and Dio for API requests. Firm signup and login issue a bearer token held in memory. Client and matter lists/forms, searchable/filterable list/cards/details views, matter details and dashboard client/matter counts are API-backed. Hearing and task panels show empty states until those records are implemented. The next frontend milestone is document storage, hearing/deadline records, team management and persistent secure sessions.
 
 ## Data model
 

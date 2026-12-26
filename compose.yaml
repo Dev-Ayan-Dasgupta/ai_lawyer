@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: counselos
+      POSTGRES_USER: counsel
+      POSTGRES_PASSWORD: counsel
+    ports:
+      - "5432:5432"
+    volumes:
+      - counselos_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U counsel -d counselos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  counselos_pg:

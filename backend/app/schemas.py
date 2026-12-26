@@ -1,0 +1,85 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.models import FirmRole
+
+
+class RegisterRequest(BaseModel):
+    firm_name: str = Field(min_length=2, max_length=200)
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class FirmRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    firm_id: str
+    full_name: str
+    email: EmailStr
+    role: FirmRole
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserRead
+    firm: FirmRead
+
+
+class UserInviteRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+    role: FirmRole
+
+
+class ClientCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=40)
+    notes: str | None = None
+
+
+class ClientRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    firm_id: str
+    name: str
+    email: EmailStr | None
+    phone: str | None
+    notes: str | None
+    created_at: datetime
+
+
+class MatterCreate(BaseModel):
+    client_id: str
+    title: str = Field(min_length=3, max_length=240)
+    court: str | None = Field(default=None, max_length=240)
+    case_number: str | None = Field(default=None, max_length=100)
+    matter_type: str | None = Field(default=None, max_length=80)
+
+
+class MatterRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    firm_id: str
+    client_id: str
+    title: str
+    court: str | None
+    case_number: str | None
+    matter_type: str | None
+    status: str
+    created_at: datetime

@@ -107,6 +107,8 @@ class MatterStoryCreate(BaseModel):
     kind: Literal["note", "hearing"]
     title: str = Field(min_length=1, max_length=240)
     body: str | None = None
+    hearing_type: str | None = Field(default=None, max_length=80)
+    court: str | None = Field(default=None, max_length=240)
     billable: bool = False
     event_at: datetime | None = None
 
@@ -119,6 +121,8 @@ class MatterStoryRead(BaseModel):
     kind: str
     title: str
     body: str | None
+    hearing_type: str | None
+    court: str | None
     billable: bool
     event_at: datetime | None
     created_at: datetime

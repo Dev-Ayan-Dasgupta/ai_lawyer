@@ -342,6 +342,8 @@ def create_matter_story(
         kind=payload.kind,
         title=payload.title.strip(),
         body=payload.body.strip() if payload.body else None,
+        hearing_type=payload.hearing_type,
+        court=payload.court,
         billable=payload.billable,
         event_at=payload.event_at,
     )

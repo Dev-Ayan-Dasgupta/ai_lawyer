@@ -7,10 +7,12 @@ class PageFrame extends StatelessWidget {
     required this.subtitle,
     required this.child,
     this.action,
+    this.headerBottomSpacing = 25,
   });
   final String title, subtitle;
   final Widget child;
   final Widget? action;
+  final double headerBottomSpacing;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -48,7 +50,7 @@ class PageFrame extends StatelessWidget {
                       ?action,
                     ],
                   ),
-                const SizedBox(height: 25),
+                SizedBox(height: headerBottomSpacing),
                 child,
               ],
             ),

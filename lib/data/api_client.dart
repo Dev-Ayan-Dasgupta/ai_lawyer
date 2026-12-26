@@ -149,6 +149,8 @@ class MatterStoryRecord {
     required this.createdAt,
     this.createdBy,
     this.body,
+    this.hearingType,
+    this.court,
     this.eventAt,
   });
 
@@ -157,6 +159,8 @@ class MatterStoryRecord {
   final String kind;
   final String title;
   final String? body;
+  final String? hearingType;
+  final String? court;
   final bool billable;
   final DateTime createdAt;
   final DateTime? eventAt;
@@ -170,6 +174,8 @@ class MatterStoryRecord {
         kind: json['kind'] as String,
         title: json['title'] as String,
         body: json['body'] as String?,
+        hearingType: json['hearing_type'] as String?,
+        court: json['court'] as String?,
         billable: json['billable'] as bool? ?? false,
         eventAt: DateTime.tryParse(json['event_at'] as String? ?? ''),
         createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
@@ -300,6 +306,8 @@ class ApiClient {
     required String kind,
     required String title,
     String? body,
+    String? hearingType,
+    String? court,
     bool billable = false,
     DateTime? eventAt,
   }) async {
@@ -309,6 +317,8 @@ class ApiClient {
         'kind': kind,
         'title': title.trim(),
         if (body != null) 'body': body.trim(),
+        'hearing_type': hearingType,
+        'court': court?.trim(),
         'billable': billable,
         if (eventAt != null) 'event_at': eventAt.toUtc().toIso8601String(),
       },

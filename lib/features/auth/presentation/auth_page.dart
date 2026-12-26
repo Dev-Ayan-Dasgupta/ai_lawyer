@@ -62,7 +62,6 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE8ECE7)),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x0C18241D),
@@ -642,7 +641,6 @@ class _AuthFlowPage extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE8ECE7)),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0C18241D),

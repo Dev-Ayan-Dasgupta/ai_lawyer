@@ -209,7 +209,6 @@ class _MatterBrowserTable extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFE7EBE6)),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Column(
@@ -443,10 +442,7 @@ class _MatterCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFE7EBE6)),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -513,10 +509,7 @@ class _DetailedMatterCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFE7EBE6)),
-            borderRadius: BorderRadius.circular(12),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
           child: Column(
             children: [
               Padding(
@@ -678,7 +671,6 @@ class _MatterDateFact extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     decoration: BoxDecoration(
       color: const Color(0xFFF8F9F7),
-      border: Border.all(color: const Color(0xFFE9EDE9)),
       borderRadius: BorderRadius.circular(9),
     ),
     child: Column(

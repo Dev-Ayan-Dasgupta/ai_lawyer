@@ -15,7 +15,6 @@ class AiPage extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFE9EDE9)),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

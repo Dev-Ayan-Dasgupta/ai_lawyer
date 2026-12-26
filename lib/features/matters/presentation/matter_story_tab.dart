@@ -6,8 +6,13 @@ import '../../../core/utils/formatters.dart';
 import '../../../data/api_client.dart';
 
 class MatterStoryTab extends ConsumerStatefulWidget {
-  const MatterStoryTab({super.key, required this.matter});
+  const MatterStoryTab({
+    super.key,
+    required this.matter,
+    required this.onOpenContacts,
+  });
   final MatterDetail matter;
+  final VoidCallback onOpenContacts;
 
   @override
   ConsumerState<MatterStoryTab> createState() => _MatterStoryTabState();
@@ -18,6 +23,7 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
   String selectedFilter = 'All';
   final noteController = TextEditingController();
   final noteFocusNode = FocusNode();
+  bool showNoteComposer = false;
   bool billable = false;
   bool saving = false;
 
@@ -43,7 +49,10 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
             billable: billable,
           );
       noteController.clear();
-      setState(() => billable = false);
+      setState(() {
+        billable = false;
+        showNoteComposer = false;
+      });
       ref.invalidate(matterStoryProvider(widget.matter.id));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -61,79 +70,28 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
   }
 
   Future<void> addHearing() async {
-    final titleController = TextEditingController(text: 'Hearing');
-    final bodyController = TextEditingController();
-    DateTime date = DateTime(2027, 1, 27);
-    final result = await showDialog<bool>(
+    final hearing = await showDialog<_HearingFormData>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add a hearing'),
-          content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: bodyController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Details (optional)',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: date,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (picked != null) setDialogState(() => date = picked);
-                  },
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  label: Text(_dateLabel(date)),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Save hearing'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _ScheduleHearingDialog(),
     );
-    if (result != true) {
-      titleController.dispose();
-      bodyController.dispose();
-      return;
-    }
+    if (hearing == null) return;
+    final hearingDate = DateTime(
+      hearing.date.year,
+      hearing.date.month,
+      hearing.date.day,
+      hearing.time?.hour ?? 0,
+      hearing.time?.minute ?? 0,
+    );
     try {
       await ref
           .read(apiClientProvider)
           .createMatterStory(
             matterId: widget.matter.id,
             kind: 'hearing',
-            title: titleController.text.trim().isEmpty
-                ? 'Hearing'
-                : titleController.text.trim(),
-            body: bodyController.text.trim().isEmpty
-                ? null
-                : bodyController.text,
-            eventAt: date,
+            title: hearing.description,
+            hearingType: hearing.type,
+            court: hearing.court,
+            eventAt: hearingDate,
           );
       ref.invalidate(matterStoryProvider(widget.matter.id));
     } catch (error) {
@@ -141,9 +99,6 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(apiErrorMessage(error))));
       }
-    } finally {
-      titleController.dispose();
-      bodyController.dispose();
     }
   }
 
@@ -168,7 +123,10 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
           final items = <Object>[...records, ..._demoItems(widget.matter)]
             ..sort((a, b) => _date(b).compareTo(_date(a)));
           final main = _buildMain(items, true);
-          final side = _StorySidebar(matter: widget.matter);
+          final side = _StorySidebar(
+            matter: widget.matter,
+            onOpenContacts: widget.onOpenContacts,
+          );
           if (!wide) {
             return Column(children: [main, const SizedBox(height: 24), side]);
           }
@@ -214,7 +172,10 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
             ),
             const SizedBox(width: 12),
             FilledButton.icon(
-              onPressed: () => noteFocusNode.requestFocus(),
+              onPressed: () {
+                setState(() => showNoteComposer = true);
+                noteFocusNode.requestFocus();
+              },
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Note'),
             ),
@@ -232,16 +193,19 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
           ],
         ),
         const SizedBox(height: 14),
-        _NoteComposer(
-          controller: noteController,
-          focusNode: noteFocusNode,
-          billable: billable,
-          saving: saving,
-          onTextChanged: () => setState(() {}),
-          onBillableChanged: (value) => setState(() => billable = value),
-          onSave: saveNote,
-        ),
-        const SizedBox(height: 18),
+        if (showNoteComposer) ...[
+          _NoteComposer(
+            controller: noteController,
+            focusNode: noteFocusNode,
+            billable: billable,
+            saving: saving,
+            onTextChanged: () => setState(() {}),
+            onBillableChanged: (value) => setState(() => billable = value),
+            onSave: saveNote,
+            onHide: () => setState(() => showNoteComposer = false),
+          ),
+          const SizedBox(height: 18),
+        ],
         if (demo)
           Container(
             width: double.infinity,
@@ -249,7 +213,6 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF8F2),
-              border: Border.all(color: const Color(0xFFFFD7C2)),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
@@ -286,6 +249,349 @@ class _MatterStoryTabState extends ConsumerState<MatterStoryTab> {
       ],
     );
   }
+}
+
+class _HearingFormData {
+  const _HearingFormData({
+    required this.date,
+    required this.description,
+    required this.type,
+    this.time,
+    this.court,
+  });
+  final DateTime date;
+  final TimeOfDay? time;
+  final String description;
+  final String? type;
+  final String? court;
+}
+
+class _ScheduleHearingDialog extends StatefulWidget {
+  const _ScheduleHearingDialog();
+
+  @override
+  State<_ScheduleHearingDialog> createState() => _ScheduleHearingDialogState();
+}
+
+class _ScheduleHearingDialogState extends State<_ScheduleHearingDialog> {
+  static const hearingTypes = [
+    'Admission',
+    'Arguments',
+    'Cross Examination',
+    'Evidence',
+    'Final Hearing',
+    'Interim Application',
+    'Miscellaneous',
+  ];
+
+  final descriptionController = TextEditingController();
+  final courtController = TextEditingController();
+  DateTime? date;
+  TimeOfDay? time;
+  String? hearingType;
+
+  @override
+  void dispose() {
+    descriptionController.dispose();
+    courtController.dispose();
+    super.dispose();
+  }
+
+  bool get canSchedule =>
+      date != null && descriptionController.text.trim().isNotEmpty;
+
+  Future<void> pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: date ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => date = picked);
+  }
+
+  Future<void> pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: time ?? const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (picked != null) setState(() => time = picked);
+  }
+
+  void submit() {
+    if (!canSchedule) return;
+    Navigator.of(context).pop(
+      _HearingFormData(
+        date: date!,
+        time: time,
+        description: descriptionController.text.trim(),
+        type: hearingType,
+        court: courtController.text.trim().isEmpty
+            ? null
+            : courtController.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: Colors.white,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 806),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 23, 22, 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Schedule Hearing',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Add a court hearing or conference',
+                        style: TextStyle(color: muted, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Color(0xFF98A2AF)),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF0F1F3)),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(28, 22, 28, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth >= 560;
+                      final width = isWide
+                          ? (constraints.maxWidth - 18) / 2
+                          : constraints.maxWidth;
+                      return Wrap(
+                        spacing: 18,
+                        runSpacing: 16,
+                        children: [
+                          SizedBox(
+                            width: width,
+                            child: _HearingField(
+                              label: 'Date *',
+                              value: date == null ? '' : _dateInputLabel(date!),
+                              hint: 'dd/mm/yyyy',
+                              icon: Icons.calendar_today_outlined,
+                              onTap: pickDate,
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: _HearingField(
+                              label: 'Time (optional)',
+                              value: time?.format(context) ?? '',
+                              hint: '--:-- --',
+                              icon: Icons.access_time,
+                              onTap: pickTime,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _HearingLabel('Description *'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: descriptionController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'e.g., Final arguments hearing',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 14,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth >= 560;
+                      final width = isWide
+                          ? (constraints.maxWidth - 18) / 2
+                          : constraints.maxWidth;
+                      return Wrap(
+                        spacing: 18,
+                        runSpacing: 16,
+                        children: [
+                          SizedBox(
+                            width: width,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const _HearingLabel('Hearing Type'),
+                                const SizedBox(height: 6),
+                                DropdownButtonFormField<String>(
+                                  initialValue: hearingType,
+                                  hint: const Text('Select type'),
+                                  isExpanded: true,
+                                  items: [
+                                    for (final type in hearingTypes)
+                                      DropdownMenuItem(
+                                        value: type,
+                                        child: Text(type),
+                                      ),
+                                  ],
+                                  onChanged: (value) => setState(() {
+                                    hearingType = value;
+                                  }),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(
+                            width: width,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const _HearingLabel('Court'),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: courtController,
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g., Court Room 12',
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 15,
+                                      vertical: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF4B5565),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 15,
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 220,
+                        child: FilledButton.icon(
+                          onPressed: canSchedule ? submit : null,
+                          icon: const Icon(Icons.calendar_month_outlined),
+                          label: const Text('Schedule'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: forest,
+                            disabledBackgroundColor: const Color(0xFF666666),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _HearingLabel extends StatelessWidget {
+  const _HearingLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(
+      color: Color(0xFF344054),
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+}
+
+class _HearingField extends StatelessWidget {
+  const _HearingField({
+    required this.label,
+    required this.value,
+    required this.hint,
+    required this.icon,
+    required this.onTap,
+  });
+  final String label;
+  final String value;
+  final String hint;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _HearingLabel(label),
+      const SizedBox(height: 6),
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: InputDecorator(
+          decoration: const InputDecoration(
+            contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  value.isEmpty ? hint : value,
+                  style: TextStyle(
+                    color: value.isEmpty ? const Color(0xFF667085) : ink,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Icon(icon, size: 18, color: const Color(0xFF344054)),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _FilterPill extends StatelessWidget {
@@ -329,6 +635,7 @@ class _NoteComposer extends StatelessWidget {
     required this.onTextChanged,
     required this.onBillableChanged,
     required this.onSave,
+    required this.onHide,
   });
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -337,12 +644,12 @@ class _NoteComposer extends StatelessWidget {
   final VoidCallback onTextChanged;
   final ValueChanged<bool> onBillableChanged;
   final VoidCallback onSave;
+  final VoidCallback onHide;
 
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFF3D8C8)),
       borderRadius: BorderRadius.circular(14),
       boxShadow: const [
         BoxShadow(
@@ -356,20 +663,31 @@ class _NoteComposer extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 10, 14, 8),
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            onChanged: (_) => onTextChanged(),
-            minLines: 3,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              hintText: 'Add a case note, phone log, or strategy idea…',
-              border: InputBorder.none,
-              suffixIcon: Icon(Icons.mic_none, color: muted),
-            ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  onChanged: (_) => onTextChanged(),
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    hintText: 'Add a case note, phone log, or strategy idea…',
+                    border: InputBorder.none,
+                    suffixIcon: Icon(Icons.mic_none, color: muted),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Hide note',
+                onPressed: onHide,
+                icon: const Icon(Icons.close, color: muted, size: 19),
+              ),
+            ],
           ),
         ),
-        const Divider(height: 1, indent: 16, endIndent: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           child: Row(
@@ -387,7 +705,7 @@ class _NoteComposer extends StatelessWidget {
                 onPressed: controller.text.trim().isEmpty || saving
                     ? null
                     : onSave,
-                style: FilledButton.styleFrom(backgroundColor: ink),
+                style: FilledButton.styleFrom(backgroundColor: forest),
                 child: Text(saving ? 'Saving…' : 'Save note'),
               ),
             ],
@@ -416,7 +734,6 @@ class _UpcomingPanel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF8F4),
-        border: Border.all(color: const Color(0xFFFFCBAE)),
         borderRadius: BorderRadius.circular(13),
       ),
       child: Column(
@@ -455,7 +772,6 @@ class _TimelineCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFF1F2F3)),
         borderRadius: BorderRadius.circular(15),
         boxShadow: const [
           BoxShadow(
@@ -550,8 +866,9 @@ class _TimelineCard extends StatelessWidget {
 }
 
 class _StorySidebar extends StatelessWidget {
-  const _StorySidebar({required this.matter});
+  const _StorySidebar({required this.matter, required this.onOpenContacts});
   final MatterDetail matter;
+  final VoidCallback onOpenContacts;
 
   @override
   Widget build(BuildContext context) {
@@ -580,7 +897,21 @@ class _StorySidebar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        const _SideHeading('PEOPLE'),
+        Row(
+          children: [
+            const Expanded(child: _SideHeading('PEOPLE')),
+            TextButton(
+              onPressed: onOpenContacts,
+              style: TextButton.styleFrom(
+                foregroundColor: forest,
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('View'),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         _SideCard(
           child: Column(
@@ -591,7 +922,7 @@ class _StorySidebar extends StatelessWidget {
                 initials: initialsFor(matter.client.name),
                 highlighted: true,
               ),
-              const Divider(height: 20),
+              const Divider(height: 24, color: Color(0xFFE8ECE9), thickness: 1),
               _PersonRow(
                 name: opponent,
                 role: 'Opposing party',
@@ -626,10 +957,9 @@ class _SideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFE5E7EA)),
       borderRadius: BorderRadius.circular(15),
     ),
     child: child,
@@ -804,7 +1134,15 @@ bool _matches(Object item, String filter) => switch (filter) {
 
 String _kind(Object item) => item is MatterStoryRecord ? item.kind : 'note';
 String _title(Object item) => item is MatterStoryRecord ? item.title : '';
-String _body(Object item) => item is MatterStoryRecord ? (item.body ?? '') : '';
+String _body(Object item) {
+  if (item is! MatterStoryRecord) return '';
+  if (item.body?.isNotEmpty == true) return item.body!;
+  return [
+    item.hearingType,
+    item.court,
+  ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
+}
+
 bool _isBillable(Object item) => item is MatterStoryRecord && item.billable;
 DateTime _date(Object item) => item is MatterStoryRecord
     ? (item.eventAt ?? item.createdAt)
@@ -830,6 +1168,8 @@ String _month(DateTime date) => const [
   'DEC',
 ][date.month - 1];
 String _dateLabel(DateTime date) => '${date.day} ${_month(date)} ${date.year}';
+String _dateInputLabel(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 String _opponent(String title, String clientName) {
   final parts = title.split(RegExp(r'\s+v\.?\s+', caseSensitive: false));
   if (parts.length > 1) {

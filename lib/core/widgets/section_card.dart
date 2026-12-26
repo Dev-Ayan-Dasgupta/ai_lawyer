@@ -17,7 +17,6 @@ class SectionCard extends StatelessWidget {
     width: double.infinity,
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFE9EDE9)),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Column(

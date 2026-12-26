@@ -39,10 +39,22 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
     return PageFrame(
       title: detail.valueOrNull?.title ?? 'Matter details',
       subtitle: detail.valueOrNull?.caseNumber ?? 'Case workspace',
-      action: OutlinedButton.icon(
-        onPressed: () => context.go('/matters'),
-        icon: const Icon(Icons.arrow_back, size: 16),
-        label: const Text('All matters'),
+      headerBottomSpacing: 10,
+      action: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => context.go('/matters'),
+            icon: const Icon(Icons.arrow_back, size: 16),
+            label: const Text('All matters'),
+          ),
+          OutlinedButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.ios_share_outlined, size: 16),
+            label: const Text('Share with client'),
+          ),
+        ],
       ),
       child: detail.when(
         loading: () => const LoadingRecords(),
@@ -50,27 +62,6 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
         data: (matter) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    matter.title,
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 25,
-                      height: 1.2,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: null,
-                  icon: const Icon(Icons.ios_share_outlined, size: 16),
-                  label: const Text('Share with client'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
             Wrap(
               spacing: 10,
               runSpacing: 8,
@@ -80,11 +71,6 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
                 if (matter.matterType?.isNotEmpty == true)
                   Text(
                     matter.matterType!,
-                    style: const TextStyle(color: muted),
-                  ),
-                if (matter.caseNumber?.isNotEmpty == true)
-                  Text(
-                    matter.caseNumber!,
                     style: const TextStyle(color: muted),
                   ),
                 if (matter.court?.isNotEmpty == true)
@@ -97,7 +83,6 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFF8F2),
-                border: Border.all(color: const Color(0xFFF5D7C2)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Row(
@@ -153,7 +138,10 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
             if (selectedTab == 'Overview')
               _MatterOverview(matter: matter)
             else if (selectedTab == 'Story')
-              MatterStoryTab(matter: matter)
+              MatterStoryTab(
+                matter: matter,
+                onOpenContacts: () => setState(() => selectedTab = 'Contacts'),
+              )
             else
               SectionCard(
                 title: selectedTab,
@@ -276,7 +264,6 @@ class _CourtDataCard extends StatelessWidget {
     width: double.infinity,
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFE2E6EA)),
       borderRadius: BorderRadius.circular(14),
       boxShadow: const [
         BoxShadow(
@@ -400,7 +387,6 @@ class _CourtDataCard extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFFCF4),
-                  border: Border.all(color: const Color(0xFFFFE9A6)),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: LayoutBuilder(
@@ -438,7 +424,6 @@ class _CourtDataCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFE8EBEF)),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: LayoutBuilder(
@@ -485,7 +470,6 @@ class _CourtDataCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF8F9F8),
-                  border: Border.all(color: const Color(0xFFE5E8E7)),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Row(
@@ -634,7 +618,6 @@ class _CourtPartyCard extends StatelessWidget {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFE8EBEF)),
       borderRadius: BorderRadius.circular(11),
     ),
     child: Column(

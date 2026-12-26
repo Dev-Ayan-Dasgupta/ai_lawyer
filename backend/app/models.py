@@ -101,6 +101,8 @@ class MatterStoryEntry(Base):
     kind: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     body: Mapped[str | None] = mapped_column(Text)
+    hearing_type: Mapped[str | None] = mapped_column(String(80))
+    court: Mapped[str | None] = mapped_column(String(240))
     billable: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

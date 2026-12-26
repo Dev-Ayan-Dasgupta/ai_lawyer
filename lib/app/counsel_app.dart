@@ -96,6 +96,18 @@ class CounselApp extends ConsumerWidget {
           seedColor: forest,
           surface: Colors.white,
         ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: forest,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: forest,
+            foregroundColor: Colors.white,
+          ),
+        ),
         fontFamily: GoogleFonts.nunito().fontFamily,
         textTheme: GoogleFonts.nunitoTextTheme().copyWith(
           headlineSmall: TextStyle(

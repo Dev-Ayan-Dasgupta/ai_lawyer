@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../data/api_client.dart';
+import '../../../data/api_client.dart';
 
 const _green = Color(0xFF205B45);
 const _ink = Color(0xFF17251F);

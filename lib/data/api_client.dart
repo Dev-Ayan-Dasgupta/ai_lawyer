@@ -1,5 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _sessionStorageKey = 'counselos.session.v1';
 
 class AuthSession {
   const AuthSession({
@@ -33,6 +38,26 @@ class AuthSession {
       firmName: firm['name'] as String,
     );
   }
+
+  Map<String, dynamic> toStoredJson() => {
+    'token': token,
+    'user_id': userId,
+    'name': name,
+    'email': email,
+    'role': role,
+    'firm_id': firmId,
+    'firm_name': firmName,
+  };
+
+  factory AuthSession.fromStoredJson(Map<String, dynamic> json) => AuthSession(
+    token: json['token'] as String,
+    userId: json['user_id'] as String,
+    name: json['name'] as String,
+    email: json['email'] as String,
+    role: json['role'] as String,
+    firmId: json['firm_id'] as String,
+    firmName: json['firm_name'] as String,
+  );
 }
 
 class ClientRecord {
@@ -152,6 +177,23 @@ class ApiClient {
     return AuthSession.fromJson(response.data!);
   }
 
+  Future<void> requestPasswordReset(String email) async {
+    await dio.post<Map<String, dynamic>>(
+      '/auth/forgot-password',
+      data: {'email': email.trim()},
+    );
+  }
+
+  Future<void> resetPassword({
+    required String token,
+    required String password,
+  }) async {
+    await dio.post<Map<String, dynamic>>(
+      '/auth/reset-password',
+      data: {'token': token, 'new_password': password},
+    );
+  }
+
   Future<AuthSession> register({
     required String firmName,
     required String name,
@@ -167,6 +209,11 @@ class ApiClient {
         'password': password,
       },
     );
+    return AuthSession.fromJson(response.data!);
+  }
+
+  Future<AuthSession> getCurrentSession() async {
+    final response = await dio.get<Map<String, dynamic>>('/auth/me');
     return AuthSession.fromJson(response.data!);
   }
 
@@ -231,10 +278,16 @@ class ApiClient {
 }
 
 class SessionState {
-  const SessionState({this.session, this.busy = false, this.error});
+  const SessionState({
+    this.session,
+    this.busy = false,
+    this.error,
+    this.initialized = false,
+  });
   final AuthSession? session;
   final bool busy;
   final String? error;
+  final bool initialized;
 
   SessionState copyWith({AuthSession? session, bool? busy, String? error}) =>
       SessionState(
@@ -245,18 +298,66 @@ class SessionState {
 }
 
 class SessionController extends StateNotifier<SessionState> {
-  SessionController(this.api) : super(const SessionState());
+  SessionController(this.api) : super(const SessionState(busy: true)) {
+    _restoreSession();
+  }
   final ApiClient api;
 
+  Future<void> _restoreSession() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final rawSession = preferences.getString(_sessionStorageKey);
+      if (rawSession == null) {
+        state = const SessionState(initialized: true);
+        return;
+      }
+      final cachedSession = AuthSession.fromStoredJson(
+        jsonDecode(rawSession) as Map<String, dynamic>,
+      );
+      api.accessToken = cachedSession.token;
+      try {
+        final session = await api.getCurrentSession();
+        api.accessToken = session.token;
+        await _saveSession(session);
+        state = SessionState(session: session, initialized: true);
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 401) {
+          api.accessToken = null;
+          await preferences.remove(_sessionStorageKey);
+          state = const SessionState(initialized: true);
+        } else {
+          state = SessionState(session: cachedSession, initialized: true);
+        }
+      } catch (_) {
+        state = SessionState(session: cachedSession, initialized: true);
+      }
+    } catch (_) {
+      state = const SessionState(initialized: true);
+    }
+  }
+
+  Future<void> _saveSession(AuthSession session) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+        _sessionStorageKey,
+        jsonEncode(session.toStoredJson()),
+      );
+    } catch (_) {
+      // A browser storage failure must not turn a valid API login into a failure.
+    }
+  }
+
   Future<bool> login(String email, String password) async {
-    state = const SessionState(busy: true);
+    state = const SessionState(busy: true, initialized: true);
     try {
       final session = await api.login(email, password);
       api.accessToken = session.token;
-      state = SessionState(session: session);
+      await _saveSession(session);
+      state = SessionState(session: session, initialized: true);
       return true;
     } catch (error) {
-      state = SessionState(error: apiErrorMessage(error));
+      state = SessionState(error: apiErrorMessage(error), initialized: true);
       return false;
     }
   }
@@ -267,7 +368,7 @@ class SessionController extends StateNotifier<SessionState> {
     required String email,
     required String password,
   }) async {
-    state = const SessionState(busy: true);
+    state = const SessionState(busy: true, initialized: true);
     try {
       final session = await api.register(
         firmName: firmName,
@@ -276,17 +377,20 @@ class SessionController extends StateNotifier<SessionState> {
         password: password,
       );
       api.accessToken = session.token;
-      state = SessionState(session: session);
+      await _saveSession(session);
+      state = SessionState(session: session, initialized: true);
       return true;
     } catch (error) {
-      state = SessionState(error: apiErrorMessage(error));
+      state = SessionState(error: apiErrorMessage(error), initialized: true);
       return false;
     }
   }
 
-  void signOut() {
+  Future<void> signOut() async {
     api.accessToken = null;
-    state = const SessionState();
+    state = const SessionState(initialized: true);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_sessionStorageKey);
   }
 }
 

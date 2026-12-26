@@ -17,6 +17,19 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+class PasswordResetMessage(BaseModel):
+    message: str
+
+
 class FirmRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

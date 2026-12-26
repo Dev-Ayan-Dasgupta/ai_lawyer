@@ -13,13 +13,19 @@ const forest = Color(0xFF205B45);
 const canvas = Color(0xFFF7F8F5);
 const muted = Color(0xFF78847D);
 
-final routerProvider = Provider<GoRouter>(
-  (ref) => GoRouter(
+final routerProvider = Provider<GoRouter>((ref) {
+  ref.watch(sessionProvider.select((session) => session.initialized));
+  return GoRouter(
     initialLocation: '/',
     redirect: (context, state) {
       final signedIn = ref.read(sessionProvider).session != null;
-      final authLocation =
-          state.uri.path == '/login' || state.uri.path == '/register';
+      if (!ref.read(sessionProvider).initialized) return null;
+      final authLocation = {
+        '/login',
+        '/register',
+        '/forgot-password',
+        '/reset-password',
+      }.contains(state.uri.path);
       if (!signedIn && !authLocation) return '/login';
       if (signedIn && authLocation) return '/';
       return null;
@@ -32,6 +38,17 @@ final routerProvider = Provider<GoRouter>(
       GoRoute(
         path: '/register',
         builder: (_, _) => const AuthPage(register: true),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, state) => ForgotPasswordPage(
+          initialEmail: state.uri.queryParameters['email'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, state) =>
+            ResetPasswordPage(token: state.uri.queryParameters['token'] ?? ''),
       ),
       ShellRoute(
         builder: (context, state, child) =>
@@ -50,61 +67,74 @@ final routerProvider = Provider<GoRouter>(
         ],
       ),
     ],
-  ),
-);
+  );
+});
 
 class CounselApp extends ConsumerWidget {
   const CounselApp({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'CounselOS',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: canvas,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: forest,
-        surface: Colors.white,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    if (!session.initialized) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: GoogleFonts.nunito().fontFamily),
+        home: const Scaffold(
+          backgroundColor: canvas,
+          body: Center(child: CircularProgressIndicator(color: forest)),
+        ),
+      );
+    }
+    return MaterialApp.router(
+      title: 'CounselOS',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: canvas,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: forest,
+          surface: Colors.white,
+        ),
+        fontFamily: GoogleFonts.nunito().fontFamily,
+        textTheme: GoogleFonts.nunitoTextTheme().copyWith(
+          headlineSmall: TextStyle(
+            color: ink,
+            fontSize: 25,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.6,
+          ),
+          titleLarge: TextStyle(
+            color: ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+          titleMedium: TextStyle(
+            color: ink,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+          bodyMedium: TextStyle(color: Color(0xFF53625A), fontSize: 13),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 13,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFE6EAE5)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFE6EAE5)),
+          ),
+        ),
       ),
-      fontFamily: GoogleFonts.nunito().fontFamily,
-      textTheme: GoogleFonts.nunitoTextTheme().copyWith(
-        headlineSmall: TextStyle(
-          color: ink,
-          fontSize: 25,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -.6,
-        ),
-        titleLarge: TextStyle(
-          color: ink,
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-        ),
-        titleMedium: TextStyle(
-          color: ink,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-        bodyMedium: TextStyle(color: Color(0xFF53625A), fontSize: 13),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFE6EAE5)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFE6EAE5)),
-        ),
-      ),
-    ),
-    routerConfig: ref.watch(routerProvider),
-  );
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
 }
 
 class NavItem {
@@ -1578,7 +1608,7 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
                 Expanded(
                   child: Text(
                     matter.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: ink,
                       fontSize: 25,
                       height: 1.2,
@@ -1706,6 +1736,8 @@ class _MatterOverview extends StatelessWidget {
       final wide = constraints.maxWidth >= 900;
       final main = Column(
         children: [
+          const _CourtDataCard(),
+          const SizedBox(height: 14),
           _SectionCard(
             title: 'Hearings',
             trailing: const Icon(
@@ -1730,32 +1762,6 @@ class _MatterOverview extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _SectionCard(
-            title: 'Matter information',
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 28,
-                runSpacing: 18,
-                children: [
-                  _DetailValue(
-                    label: 'Court',
-                    value: matter.court ?? 'Not set',
-                  ),
-                  _DetailValue(
-                    label: 'Case number',
-                    value: matter.caseNumber ?? 'Not set',
-                  ),
-                  _DetailValue(
-                    label: 'Matter type',
-                    value: matter.matterType ?? 'Not set',
-                  ),
-                  _DetailValue(label: 'Status', value: matter.status),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _SectionCard(
             title: 'Documents',
             child: const _EmptyRecords(
               icon: Icons.description_outlined,
@@ -1767,6 +1773,15 @@ class _MatterOverview extends StatelessWidget {
       );
       final side = Column(
         children: [
+          _SectionCard(
+            title: 'Team access',
+            child: const _EmptyRecords(
+              icon: Icons.group_outlined,
+              title: 'No teammates assigned',
+              detail: 'Team assignments will be managed from this panel.',
+            ),
+          ),
+          const SizedBox(height: 14),
           _SectionCard(
             title: 'Client',
             child: _ClientRow(
@@ -1787,15 +1802,6 @@ class _MatterOverview extends StatelessWidget {
               detail: 'Notes and updates for this matter will show here.',
             ),
           ),
-          const SizedBox(height: 14),
-          _SectionCard(
-            title: 'Team access',
-            child: const _EmptyRecords(
-              icon: Icons.group_outlined,
-              title: 'No teammates assigned',
-              detail: 'Team assignments will be managed from this panel.',
-            ),
-          ),
         ],
       );
       if (!wide) {
@@ -1813,36 +1819,450 @@ class _MatterOverview extends StatelessWidget {
   );
 }
 
-class _DetailValue extends StatelessWidget {
-  const _DetailValue({required this.label, required this.value});
-  final String label;
-  final String value;
+class _CourtDataCard extends StatelessWidget {
+  const _CourtDataCard();
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 190,
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFE2E6EA)),
+      borderRadius: BorderRadius.circular(14),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x08000000),
+          blurRadius: 14,
+          offset: Offset(0, 3),
+        ),
+      ],
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label.toUpperCase(),
-          style: const TextStyle(
-            color: Color(0xFF87938B),
-            fontSize: 10,
-            letterSpacing: .8,
-            fontWeight: FontWeight.w700,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2F4F6),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.account_balance_outlined,
+                  color: Color(0xFF7A8795),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Text(
+                'Court Data',
+                style: TextStyle(
+                  color: Color(0xFF4C5562),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2F4F6),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'DISTRICT COURT',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFF596575),
+                      fontSize: 10,
+                      letterSpacing: .3,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              const Icon(Icons.sync, color: Color(0xFF98A2AF), size: 19),
+              const SizedBox(width: 10),
+              const Icon(
+                Icons.keyboard_arrow_up,
+                color: Color(0xFFB0B7C0),
+                size: 21,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 5),
-        Text(
-          value,
-          style: const TextStyle(
-            color: ink,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+        const Divider(height: 1, color: Color(0xFFEEF0F2)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.sync, size: 14, color: Color(0xFFA1A8B0)),
+                  SizedBox(width: 6),
+                  Text(
+                    'Last refreshed · 23 hours ago',
+                    style: TextStyle(color: Color(0xFF999FA7), fontSize: 12),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 650 ? 2 : 1;
+                  final width =
+                      (constraints.maxWidth - (columns - 1) * 24) / columns;
+                  final fields = <(String, String)>[
+                    ('CNR Number', 'WBSP010126992026'),
+                    ('Case Number', '365/2026'),
+                    ('Filing Number', '6077/2026'),
+                    ('Registration Number', '365/2026'),
+                    ('Case Type', 'CRIMINAL MOTION'),
+                  ];
+                  return Wrap(
+                    spacing: 24,
+                    runSpacing: 22,
+                    children: [
+                      for (final field in fields)
+                        SizedBox(
+                          width: width,
+                          child: _CourtDataValue(
+                            label: field.$1,
+                            value: field.$2,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 22),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFCF4),
+                  border: Border.all(color: const Color(0xFFFFE9A6)),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 600 ? 2 : 1;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * 16) / columns;
+                    return Wrap(
+                      spacing: 16,
+                      runSpacing: 14,
+                      children: [
+                        SizedBox(
+                          width: width,
+                          child: const _CourtDataValue(
+                            label: 'Under Act',
+                            value: 'Bharatiya Nagarik Suraksha Sanhita',
+                            accent: true,
+                          ),
+                        ),
+                        SizedBox(
+                          width: width,
+                          child: const _CourtDataValue(
+                            label: 'Under Section',
+                            value: '438',
+                            accent: true,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFE8EBEF)),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 600 ? 2 : 1;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * 16) / columns;
+                    return Wrap(
+                      spacing: 16,
+                      runSpacing: 18,
+                      children: [
+                        SizedBox(
+                          width: width,
+                          child: const _CourtDataValue(
+                            label: 'Filed',
+                            value: '03-09-2026',
+                          ),
+                        ),
+                        SizedBox(
+                          width: width,
+                          child: const _CourtDataValue(
+                            label: 'Registered',
+                            value: '03-09-2026',
+                          ),
+                        ),
+                        SizedBox(
+                          width: width,
+                          child: const _CourtDataValue(
+                            label: 'First Hearing',
+                            value: '03rd September 2026',
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8F9F8),
+                  border: Border.all(color: const Color(0xFFE5E8E7)),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.account_balance_outlined,
+                      size: 20,
+                      color: Color(0xFF98A2AF),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'District and Sessions Judge, Alipur, South 24 Pgs',
+                            style: const TextStyle(
+                              color: ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            '53-SESSIONS JUDGE',
+                            style: TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_month_outlined,
+                    color: Color(0xFF98A2AF),
+                    size: 19,
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'NEXT HEARING',
+                    style: TextStyle(
+                      color: Color(0xFF98A2AF),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .2,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    '27th January 2027',
+                    style: TextStyle(
+                      color: muted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Divider(height: 1, color: Color(0xFFEEF0F2)),
+              ),
+              const SizedBox(height: 15),
+              const Row(
+                children: [
+                  Icon(
+                    Icons.people_outline,
+                    color: Color(0xFF84909D),
+                    size: 19,
+                  ),
+                  SizedBox(width: 9),
+                  Text(
+                    'KEY PARTIES',
+                    style: TextStyle(
+                      color: Color(0xFF626D7B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .3,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 600 ? 2 : 1;
+                  final width =
+                      (constraints.maxWidth - (columns - 1) * 16) / columns;
+                  return Wrap(
+                    spacing: 16,
+                    runSpacing: 14,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: const _CourtPartyCard(
+                          role: 'PETITIONER(S)',
+                          name: 'AYAN DASGUPTA',
+                          advocate: 'JAMILA KHATUN',
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: const _CourtPartyCard(
+                          role: 'RESPONDENT(S)',
+                          name: 'MOUSUMI DASGUPTA',
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: TextButton.icon(
+                  onPressed: null,
+                  icon: Icon(Icons.sync, size: 17),
+                  label: Text('Refresh court data'),
+                ),
+              ),
+            ],
           ),
         ),
       ],
     ),
+  );
+}
+
+class _CourtPartyCard extends StatelessWidget {
+  const _CourtPartyCard({
+    required this.role,
+    required this.name,
+    this.advocate,
+  });
+  final String role;
+  final String name;
+  final String? advocate;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    constraints: const BoxConstraints(minHeight: 132),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFE8EBEF)),
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          role,
+          style: const TextStyle(
+            color: Color(0xFF98A2AF),
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          name,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (advocate != null) ...[
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: Color(0xFFE8EBEF)),
+          const SizedBox(height: 8),
+          const Text(
+            'Advocate(s)',
+            style: TextStyle(color: muted, fontSize: 12),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            advocate!,
+            style: const TextStyle(
+              color: Color(0xFF53625A),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _CourtDataValue extends StatelessWidget {
+  const _CourtDataValue({
+    required this.label,
+    required this.value,
+    this.accent = false,
+  });
+  final String label;
+  final String value;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label.toUpperCase(),
+        style: TextStyle(
+          color: accent ? const Color(0xFFB84D00) : const Color(0xFF6D7888),
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        value,
+        style: TextStyle(
+          color: value == 'Not provided' ? muted : ink,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ],
   );
 }
 

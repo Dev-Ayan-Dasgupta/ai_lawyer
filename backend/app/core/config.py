@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://counsel:counsel@localhost:5433/counselos"
     jwt_secret: str = "change-me-before-deployment"
     jwt_expire_minutes: int = 60
+    frontend_url: str = "http://localhost:5001"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_use_starttls: bool = True
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:5001",

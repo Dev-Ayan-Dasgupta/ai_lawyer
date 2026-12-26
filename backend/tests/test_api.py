@@ -98,3 +98,15 @@ def test_member_creation_requires_owner_or_partner(client: TestClient) -> None:
     assert response.status_code == 201
     assert response.json()["role"] == "associate"
     assert len(client.get("/api/v1/users", headers=headers).json()) == 2
+
+
+def test_flutter_web_origin_is_allowed_in_development(client: TestClient) -> None:
+    response = client.options(
+        "/api/v1/auth/login",
+        headers={
+            "Origin": "http://localhost:5001",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5001"

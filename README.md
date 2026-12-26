@@ -1,6 +1,6 @@
 # CounselOS
 
-An early foundation for an AI-native practice management platform for Indian law firms. The initial milestone includes a responsive Flutter workspace and a FastAPI/PostgreSQL API with firm registration, login, team directory, client records, matter records and audit events.
+An early foundation for an AI-native practice management platform for Indian law firms. It includes a responsive Flutter workspace and a FastAPI/PostgreSQL API with firm registration, login, team directory, client records, matter records and audit events.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-The API is at `http://localhost:8000`; interactive API docs are at `/docs`. Flutter Web calls can be configured for your local API in the app environment when the API client is enabled.
+The API is at `http://localhost:8000`; interactive API docs are at `/docs`.
 
 ### Flutter
 
@@ -30,6 +30,14 @@ The API is at `http://localhost:8000`; interactive API docs are at `/docs`. Flut
 flutter pub get
 flutter run -d chrome
 ```
+
+If port 5000 is already in use, use the web-server device on another port:
+
+```sh
+flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5001
+```
+
+Open `http://localhost:5001`. The app uses `http://localhost:8000/api/v1` by default; override it with `--dart-define=API_BASE_URL=http://localhost:8000/api/v1` if needed.
 
 ## API surface
 
@@ -46,7 +54,7 @@ flutter run -d chrome
 - **Identity:** stateless short-lived HS256 access tokens; passwords use salted PBKDF2-HMAC-SHA256. Production should move to managed identity or rotated signing keys and add refresh-token/session revocation.
 - **Persistence:** SQLAlchemy 2 models with Alembic-managed schema changes; no runtime `create_all`.
 - **Audit:** sensitive create operations append an audit event in the same transaction as the business record.
-- **Frontend:** Flutter Web first; Riverpod, GoRouter and Dio are included for the data/state/navigation layers. The current pages are a visual shell with illustrative records; record creation is not wired to the API yet.
+- **Frontend:** Flutter Web first, with Riverpod, GoRouter and Dio. Signup/login, client/matter lists and create forms, and dashboard client/matter counts use the API. Hearings and tasks show empty states until those records are implemented.
 - **AI and integrations:** no model calls or external integration claims in this milestone. Add provider-neutral AI and integration ports after core identity and matter workflows are stable. Require explicit approval for external communications and other consequential actions.
 
 ## Initial data model
@@ -65,7 +73,7 @@ Matter-level ACLs, documents, tasks, hearings, billing, workflow definitions/exe
 
 ## Roadmap
 
-1. **Foundation:** firm signup, authentication, roles, firm/team management, clients, matters, audit and dashboard. (Current milestone.)
+1. **Foundation:** firm signup, authentication, roles, firm/team API, clients, matters, audit and dashboard. (Initial milestone; team management has an API but not a UI.)
 2. **Matter workspace:** document storage, extraction provenance, tasks, hearing dates and matter-level permissions.
 3. **AI workspace:** retrieval from explicitly authorized matter data, citations linked to source documents, provider abstraction, review states and usage audit.
 4. **Practice operations:** intake, billing, communication history, calendar and client portal.

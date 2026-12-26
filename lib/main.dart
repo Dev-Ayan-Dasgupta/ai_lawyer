@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'auth/auth_page.dart';
+import 'data/api_client.dart';
+
 void main() => runApp(const ProviderScope(child: CounselApp()));
 
 const ink = Color(0xFF17251F);
@@ -11,7 +14,23 @@ const canvas = Color(0xFFF7F8F5);
 final routerProvider = Provider<GoRouter>(
   (ref) => GoRouter(
     initialLocation: '/',
+    redirect: (context, state) {
+      final signedIn = ref.read(sessionProvider).session != null;
+      final authLocation =
+          state.uri.path == '/login' || state.uri.path == '/register';
+      if (!signedIn && !authLocation) return '/login';
+      if (signedIn && authLocation) return '/';
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: '/login',
+        builder: (_, _) => const AuthPage(register: false),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (_, _) => const AuthPage(register: true),
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
@@ -122,228 +141,258 @@ class AppShell extends StatelessWidget {
   }
 }
 
-class _Sidebar extends StatelessWidget {
+class _Sidebar extends ConsumerWidget {
   const _Sidebar({required this.location});
   final String location;
   @override
-  Widget build(BuildContext context) => Container(
-    color: const Color(0xFFFCFDFB),
-    padding: const EdgeInsets.fromLTRB(18, 25, 14, 18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: forest,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.balance_rounded,
-                color: Colors.white,
-                size: 19,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'CounselOS',
-              style: TextStyle(
-                color: ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.5,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 30),
-        const Padding(
-          padding: EdgeInsets.only(left: 11, bottom: 10),
-          child: Text(
-            'WORKSPACE',
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 1.2,
-              color: Color(0xFF8A968E),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        ...navItems.map((item) {
-          final selected = item.path == location;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: () {
-                context.go(item.path);
-                if (Scaffold.of(context).isDrawerOpen) Navigator.pop(context);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xFFEAF2EC)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      item.icon,
-                      size: 18,
-                      color: selected ? forest : const Color(0xFF6F7B73),
-                    ),
-                    const SizedBox(width: 11),
-                    Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: selected ? forest : const Color(0xFF53625A),
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF2F5F0),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(sessionProvider).session;
+    final initials = (user?.name ?? 'U')
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+    return Container(
+      color: const Color(0xFFFCFDFB),
+      padding: const EdgeInsets.fromLTRB(18, 25, 14, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Icon(Icons.shield_outlined, color: forest, size: 18),
-              SizedBox(height: 9),
-              Text(
-                'Your practice, in one place',
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: forest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.balance_rounded,
+                  color: Colors.white,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Text(
+                'CounselOS',
                 style: TextStyle(
                   color: ink,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.5,
                 ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Matter data is private to your firm.',
-                style: TextStyle(color: Color(0xFF738078), fontSize: 11),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 15),
-        const Divider(color: Color(0xFFE9ECE8)),
-        const ListTile(
-          contentPadding: EdgeInsets.symmetric(horizontal: 3),
-          leading: CircleAvatar(
-            radius: 17,
+          const SizedBox(height: 30),
+          const Padding(
+            padding: EdgeInsets.only(left: 11, bottom: 10),
+            child: Text(
+              'WORKSPACE',
+              style: TextStyle(
+                fontSize: 10,
+                letterSpacing: 1.2,
+                color: Color(0xFF8A968E),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          ...navItems.map((item) {
+            final selected = item.path == location;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () {
+                  context.go(item.path);
+                  if (Scaffold.of(context).isDrawerOpen) Navigator.pop(context);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? const Color(0xFFEAF2EC)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        item.icon,
+                        size: 18,
+                        color: selected ? forest : const Color(0xFF6F7B73),
+                      ),
+                      const SizedBox(width: 11),
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: selected ? forest : const Color(0xFF53625A),
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2F5F0),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.shield_outlined, color: forest, size: 18),
+                SizedBox(height: 9),
+                Text(
+                  'Your practice, in one place',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Matter data is private to your firm.',
+                  style: TextStyle(color: Color(0xFF738078), fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 15),
+          const Divider(color: Color(0xFFE9ECE8)),
+          ListTile(
+            contentPadding: EdgeInsets.symmetric(horizontal: 3),
+            leading: CircleAvatar(
+              radius: 17,
+              backgroundColor: Color(0xFFE3EEE5),
+              child: Text(
+                initials,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: forest,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            title: Text(
+              user?.name ?? 'Your account',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+            subtitle: Text('Firm owner', style: TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopBar extends ConsumerWidget {
+  const _TopBar({required this.compact});
+  final bool compact;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(sessionProvider).session;
+    final initials = (user?.name ?? 'U')
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+    return Container(
+      height: 67,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 30),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFEAEEEA))),
+      ),
+      child: Row(
+        children: [
+          if (compact)
+            Builder(
+              builder: (context) => IconButton(
+                onPressed: () => Scaffold.of(context).openDrawer(),
+                icon: const Icon(Icons.menu, color: ink),
+              ),
+            ),
+          if (!compact)
+            const Text(
+              'Workspace',
+              style: TextStyle(color: Color(0xFF839087), fontSize: 12),
+            ),
+          const Spacer(),
+          if (!compact)
+            SizedBox(
+              width: 250,
+              height: 38,
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: 'Search matters, clients…',
+                  hintStyle: const TextStyle(fontSize: 12),
+                  prefixIcon: const Icon(Icons.search, size: 17),
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(width: 10),
+          IconButton(
+            onPressed: () {},
+            tooltip: 'Notifications',
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: Color(0xFF68766E),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 4),
+          CircleAvatar(
+            radius: 16,
             backgroundColor: Color(0xFFE3EEE5),
             child: Text(
-              'AS',
+              initials,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 color: forest,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-          title: Text(
-            'Aarav Sharma',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: ink,
+          IconButton(
+            onPressed: () {
+              ref.read(sessionProvider.notifier).signOut();
+              context.go('/login');
+            },
+            tooltip: 'Sign out',
+            icon: const Icon(
+              Icons.logout_rounded,
+              color: Color(0xFF68766E),
+              size: 19,
             ),
           ),
-          subtitle: Text('Firm owner', style: TextStyle(fontSize: 11)),
-        ),
-      ],
-    ),
-  );
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.compact});
-  final bool compact;
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 67,
-    padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 30),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: Color(0xFFEAEEEA))),
-    ),
-    child: Row(
-      children: [
-        if (compact)
-          Builder(
-            builder: (context) => IconButton(
-              onPressed: () => Scaffold.of(context).openDrawer(),
-              icon: const Icon(Icons.menu, color: ink),
-            ),
-          ),
-        if (!compact)
-          const Text(
-            'Workspace',
-            style: TextStyle(color: Color(0xFF839087), fontSize: 12),
-          ),
-        const Spacer(),
-        if (!compact)
-          SizedBox(
-            width: 250,
-            height: 38,
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search matters, clients…',
-                hintStyle: const TextStyle(fontSize: 12),
-                prefixIcon: const Icon(Icons.search, size: 17),
-                contentPadding: EdgeInsets.zero,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ),
-        const SizedBox(width: 10),
-        IconButton(
-          onPressed: () {},
-          tooltip: 'Notifications',
-          icon: const Icon(
-            Icons.notifications_none_rounded,
-            color: Color(0xFF68766E),
-            size: 20,
-          ),
-        ),
-        const SizedBox(width: 4),
-        const CircleAvatar(
-          radius: 16,
-          backgroundColor: Color(0xFFE3EEE5),
-          child: Text(
-            'AS',
-            style: TextStyle(
-              fontSize: 10,
-              color: forest,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class PageFrame extends StatelessWidget {
@@ -405,224 +454,200 @@ class PageFrame extends StatelessWidget {
   );
 }
 
-class DashboardPage extends StatelessWidget {
+class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
   @override
-  Widget build(BuildContext context) => PageFrame(
-    title: 'Good morning, Aarav',
-    subtitle: 'Here’s what’s happening across your practice today.',
-    action: FilledButton.icon(
-      onPressed: () => showCreateDialog(context, 'matter'),
-      icon: const Icon(Icons.add, size: 17),
-      label: const Text('New matter'),
-      style: FilledButton.styleFrom(
-        backgroundColor: forest,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(sessionProvider).session;
+    final matters = ref.watch(mattersProvider);
+    final clients = ref.watch(clientsProvider);
+    final firstName = user?.name.split(' ').first ?? 'there';
+    return PageFrame(
+      title: 'Good morning, $firstName',
+      subtitle: 'Here’s what’s happening across your practice today.',
+      action: FilledButton.icon(
+        onPressed: () => context.go('/matters'),
+        icon: const Icon(Icons.add, size: 17),
+        label: const Text('New matter'),
+        style: FilledButton.styleFrom(
+          backgroundColor: forest,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+        ),
       ),
-    ),
-    child: Column(
-      children: [
-        LayoutBuilder(
-          builder: (context, c) {
-            final count = c.maxWidth > 850
-                ? 4
-                : c.maxWidth > 520
-                ? 2
-                : 1;
-            final width = (c.maxWidth - (count - 1) * 13) / count;
-            return Wrap(
-              spacing: 13,
-              runSpacing: 13,
-              children: [
-                _MetricCard(
-                  width: width,
-                  title: 'Active matters',
-                  value: '48',
-                  change: '+4 this month',
-                  icon: Icons.folder_open_outlined,
-                  color: const Color(0xFFEAF2EC),
-                ),
-                _MetricCard(
-                  width: width,
-                  title: 'Upcoming hearings',
-                  value: '6',
-                  change: 'Next 7 days',
-                  icon: Icons.event_available_outlined,
-                  color: const Color(0xFFF5EFE2),
-                ),
-                _MetricCard(
-                  width: width,
-                  title: 'Open tasks',
-                  value: '12',
-                  change: '3 due today',
-                  icon: Icons.checklist_rounded,
-                  color: const Color(0xFFEAF0F7),
-                ),
-                _MetricCard(
-                  width: width,
-                  title: 'Active clients',
-                  value: '31',
-                  change: 'Across your firm',
-                  icon: Icons.groups_2_outlined,
-                  color: const Color(0xFFF3EBF5),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 20),
-        LayoutBuilder(
-          builder: (context, c) {
-            final narrow = c.maxWidth < 760;
-            final main = Column(
-              children: [
-                _SectionCard(
-                  title: 'Upcoming hearings',
-                  trailing: TextButton(
-                    onPressed: () => context.go('/calendar'),
-                    child: const Text('View calendar'),
+      child: Column(
+        children: [
+          LayoutBuilder(
+            builder: (context, c) {
+              final count = c.maxWidth > 850
+                  ? 4
+                  : c.maxWidth > 520
+                  ? 2
+                  : 1;
+              final width = (c.maxWidth - (count - 1) * 13) / count;
+              return Wrap(
+                spacing: 13,
+                runSpacing: 13,
+                children: [
+                  _MetricCard(
+                    width: width,
+                    title: 'Active matters',
+                    value: matters.when(
+                      data: (items) => '${items.length}',
+                      loading: () => '…',
+                      error: (_, _) => '—',
+                    ),
+                    change: 'In your firm',
+                    icon: Icons.folder_open_outlined,
+                    color: const Color(0xFFEAF2EC),
                   ),
-                  child: Column(
-                    children: const [
-                      _HearingRow(
-                        day: '27',
-                        month: 'DEC',
-                        title: 'Sharma v. State of Maharashtra',
-                        court: 'Bombay High Court · Court 12',
-                        time: '10:30 AM',
-                      ),
-                      Divider(height: 1),
-                      _HearingRow(
-                        day: '29',
-                        month: 'DEC',
-                        title: 'Mehta Industries v. Rao',
-                        court: 'City Civil Court, Mumbai',
-                        time: '11:00 AM',
-                      ),
-                      Divider(height: 1),
-                      _HearingRow(
-                        day: '30',
-                        month: 'DEC',
-                        title: 'Khan v. Municipal Corporation',
-                        court: 'District Court, Pune',
-                        time: '2:15 PM',
-                      ),
-                    ],
+                  _MetricCard(
+                    width: width,
+                    title: 'Upcoming hearings',
+                    value: '—',
+                    change: 'Calendar setup next',
+                    icon: Icons.event_available_outlined,
+                    color: const Color(0xFFF5EFE2),
                   ),
-                ),
-                const SizedBox(height: 16),
-                _SectionCard(
-                  title: 'Recent matters',
-                  trailing: TextButton(
-                    onPressed: () => context.go('/matters'),
-                    child: const Text('All matters'),
+                  _MetricCard(
+                    width: width,
+                    title: 'Open tasks',
+                    value: '—',
+                    change: 'Task tracking next',
+                    icon: Icons.checklist_rounded,
+                    color: const Color(0xFFEAF0F7),
                   ),
-                  child: const _MatterTable(),
-                ),
-              ],
-            );
-            final side = Column(
-              children: [
-                _SectionCard(
-                  title: 'Your day',
-                  trailing: const Icon(
-                    Icons.more_horiz,
-                    color: Color(0xFF87938B),
+                  _MetricCard(
+                    width: width,
+                    title: 'Active clients',
+                    value: clients.when(
+                      data: (items) => '${items.length}',
+                      loading: () => '…',
+                      error: (_, _) => '—',
+                    ),
+                    change: 'Across your firm',
+                    icon: Icons.groups_2_outlined,
+                    color: const Color(0xFFF3EBF5),
                   ),
-                  child: const Column(
-                    children: [
-                      _AgendaRow(
-                        time: '09:30',
-                        title: 'Review case documents',
-                        detail: 'Sharma v. State',
-                        color: forest,
-                      ),
-                      _AgendaRow(
-                        time: '11:00',
-                        title: 'Client consultation',
-                        detail: 'Priya Mehta · Office',
-                        color: Color(0xFFB67B36),
-                      ),
-                      _AgendaRow(
-                        time: '14:30',
-                        title: 'Draft reply affidavit',
-                        detail: 'Khan v. Municipal Corp.',
-                        color: Color(0xFF54799B),
-                      ),
-                    ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          LayoutBuilder(
+            builder: (context, c) {
+              final narrow = c.maxWidth < 760;
+              final main = Column(
+                children: [
+                  _SectionCard(
+                    title: 'Upcoming hearings',
+                    trailing: TextButton(
+                      onPressed: () => context.go('/calendar'),
+                      child: const Text('View calendar'),
+                    ),
+                    child: const _EmptyRecords(
+                      icon: Icons.event_available_outlined,
+                      title: 'No hearing dates yet',
+                      detail:
+                          'Calendar and hearing tracking will be added next.',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(19),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF204F3D),
-                    borderRadius: BorderRadius.circular(14),
+                  const SizedBox(height: 16),
+                  _SectionCard(
+                    title: 'Recent matters',
+                    trailing: TextButton(
+                      onPressed: () => context.go('/matters'),
+                      child: const Text('All matters'),
+                    ),
+                    child: const _MatterTable(),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.auto_awesome,
-                            size: 17,
-                            color: Color(0xFFB5D7BA),
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'AI workspace',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                ],
+              );
+              final side = Column(
+                children: [
+                  _SectionCard(
+                    title: 'Your day',
+                    trailing: const Icon(
+                      Icons.more_horiz,
+                      color: Color(0xFF87938B),
+                    ),
+                    child: const _EmptyRecords(
+                      icon: Icons.checklist_rounded,
+                      title: 'No tasks scheduled',
+                      detail: 'Your daily task list will appear here.',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(19),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF204F3D),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome,
+                              size: 17,
+                              color: Color(0xFFB5D7BA),
                             ),
+                            SizedBox(width: 8),
+                            Text(
+                              'AI workspace',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 9),
+                        const Text(
+                          'Get a head start on your legal work.',
+                          style: TextStyle(
+                            color: Color(0xFFD1E1D5),
+                            fontSize: 12,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      const Text(
-                        'Get a head start on your legal work.',
-                        style: TextStyle(
-                          color: Color(0xFFD1E1D5),
-                          fontSize: 12,
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      OutlinedButton(
-                        onPressed: () => context.go('/ai'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFF729581)),
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                        const SizedBox(height: 14),
+                        OutlinedButton(
+                          onPressed: () => context.go('/ai'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF729581)),
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                          ),
+                          child: const Text(
+                            'Open workspace',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
-                        child: const Text(
-                          'Open workspace',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-            return narrow
-                ? Column(children: [main, const SizedBox(height: 16), side])
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 7, child: main),
-                      const SizedBox(width: 17),
-                      Expanded(flex: 4, child: side),
-                    ],
-                  );
-          },
-        ),
-      ],
-    ),
-  );
+                ],
+              );
+              return narrow
+                  ? Column(children: [main, const SizedBox(height: 16), side])
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 7, child: main),
+                        const SizedBox(width: 17),
+                        Expanded(flex: 4, child: side),
+                      ],
+                    );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MetricCard extends StatelessWidget {
@@ -734,115 +759,52 @@ class _SectionCard extends StatelessWidget {
   );
 }
 
-class _HearingRow extends StatelessWidget {
-  const _HearingRow({
-    required this.day,
-    required this.month,
-    required this.title,
-    required this.court,
-    required this.time,
-  });
-  final String day, month, title, court, time;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Row(
-      children: [
-        Container(
-          width: 42,
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF4F6F3),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            children: [
-              Text(
-                month,
-                style: const TextStyle(
-                  color: forest,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                day,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                court,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF839087), fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          time,
-          style: const TextStyle(
-            color: Color(0xFF647169),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _MatterTable extends StatelessWidget {
+class _MatterTable extends ConsumerWidget {
   const _MatterTable();
   @override
-  Widget build(BuildContext context) => Column(
-    children: const [
-      _MatterRow(
-        initials: 'RS',
-        name: 'Sharma v. State of Maharashtra',
-        type: 'Criminal · Bombay HC',
-        status: 'Active',
-        tint: Color(0xFFE9F1EB),
-      ),
-      Divider(height: 1),
-      _MatterRow(
-        initials: 'MI',
-        name: 'Mehta Industries v. Rao',
-        type: 'Commercial · City Civil',
-        status: 'In progress',
-        tint: Color(0xFFF4ECE1),
-      ),
-      Divider(height: 1),
-      _MatterRow(
-        initials: 'AK',
-        name: 'Khan v. Municipal Corporation',
-        type: 'Civil · District Court',
-        status: 'Active',
-        tint: Color(0xFFE9EDF4),
-      ),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final matters = ref.watch(mattersProvider);
+    final clients = ref.watch(clientsProvider);
+    return matters.when(
+      loading: () => const _LoadingRecords(),
+      error: (error, _) => _RecordError(message: apiErrorMessage(error)),
+      data: (records) {
+        if (records.isEmpty) {
+          return const _EmptyRecords(
+            icon: Icons.folder_open_outlined,
+            title: 'No matters yet',
+            detail: 'Create your first matter to see it here.',
+          );
+        }
+        final clientNames = {
+          for (final client in clients.valueOrNull ?? <ClientRecord>[])
+            client.id: client.name,
+        };
+        final recent = records.take(4).toList();
+        return Column(
+          children: [
+            for (var index = 0; index < recent.length; index++) ...[
+              if (index > 0) const Divider(height: 1),
+              _MatterRow(
+                initials: _initials(clientNames[recent[index].clientId] ?? 'M'),
+                name: recent[index].title,
+                type: [
+                  if (recent[index].caseNumber?.isNotEmpty == true)
+                    recent[index].caseNumber,
+                  if (recent[index].court?.isNotEmpty == true)
+                    recent[index].court,
+                  if (clientNames[recent[index].clientId] != null)
+                    clientNames[recent[index].clientId],
+                ].join(' · '),
+                status: recent[index].status,
+                tint: const Color(0xFFE9F1EB),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _MatterRow extends StatelessWidget {
@@ -915,147 +877,142 @@ class _MatterRow extends StatelessWidget {
   );
 }
 
-class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({
-    required this.time,
-    required this.title,
-    required this.detail,
-    required this.color,
-  });
-  final String time, title, detail;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 3),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 41,
-          child: Text(
-            time,
-            style: const TextStyle(
-              color: Color(0xFF7F8C83),
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Container(width: 2, height: 35, color: color.withAlpha(90)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                detail,
-                style: const TextStyle(color: Color(0xFF87938B), fontSize: 10),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class MattersPage extends StatelessWidget {
+class MattersPage extends ConsumerWidget {
   const MattersPage({super.key});
   @override
-  Widget build(BuildContext context) => PageFrame(
-    title: 'Matters',
-    subtitle: 'Manage your cases, documents and important dates.',
-    action: FilledButton.icon(
-      onPressed: () => showCreateDialog(context, 'matter'),
-      icon: const Icon(Icons.add, size: 17),
-      label: const Text('New matter'),
-      style: FilledButton.styleFrom(
-        backgroundColor: forest,
-        foregroundColor: Colors.white,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final matters = ref.watch(mattersProvider);
+    final clients = ref.watch(clientsProvider);
+    return PageFrame(
+      title: 'Matters',
+      subtitle: 'Manage your cases, documents and important dates.',
+      action: FilledButton.icon(
+        onPressed: clients.isLoading
+            ? null
+            : clients.hasError
+            ? () => ref.invalidate(clientsProvider)
+            : clients.valueOrNull?.isEmpty == true
+            ? () => showClientDialog(context, ref)
+            : () => showMatterDialog(context, ref, clients.value!),
+        icon: const Icon(Icons.add, size: 17),
+        label: Text(
+          clients.valueOrNull?.isEmpty == true
+              ? 'Add a client first'
+              : 'New matter',
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: forest,
+          foregroundColor: Colors.white,
+        ),
       ),
-    ),
-    child: _SectionCard(
-      title: 'All matters  ·  3',
-      child: Column(
-        children: const [
-          _MatterRow(
-            initials: 'RS',
-            name: 'Sharma v. State of Maharashtra',
-            type: 'CR/2025/0142 · Bombay High Court',
-            status: 'Active',
-            tint: Color(0xFFE9F1EB),
-          ),
-          Divider(height: 1),
-          _MatterRow(
-            initials: 'MI',
-            name: 'Mehta Industries v. Rao',
-            type: 'COM/2024/0088 · City Civil Court',
-            status: 'In progress',
-            tint: Color(0xFFF4ECE1),
-          ),
-          Divider(height: 1),
-          _MatterRow(
-            initials: 'AK',
-            name: 'Khan v. Municipal Corporation',
-            type: 'CIV/2025/0306 · District Court, Pune',
-            status: 'Active',
-            tint: Color(0xFFE9EDF4),
-          ),
-        ],
+      child: _SectionCard(
+        title: matters.hasValue
+            ? 'All matters  ·  ${matters.value!.length}'
+            : 'All matters',
+        child: matters.when(
+          loading: () => const _LoadingRecords(),
+          error: (error, _) => _RecordError(message: apiErrorMessage(error)),
+          data: (records) {
+            if (records.isEmpty) {
+              return const _EmptyRecords(
+                icon: Icons.folder_open_outlined,
+                title: 'No matters yet',
+                detail: 'Create a matter and link it to one of your clients.',
+              );
+            }
+            final clientNames = {
+              for (final client in clients.valueOrNull ?? <ClientRecord>[])
+                client.id: client.name,
+            };
+            return Column(
+              children: [
+                for (var index = 0; index < records.length; index++) ...[
+                  if (index > 0) const Divider(height: 1),
+                  _MatterRow(
+                    initials: _initials(
+                      clientNames[records[index].clientId] ?? 'M',
+                    ),
+                    name: records[index].title,
+                    type: [
+                      if (records[index].caseNumber?.isNotEmpty == true)
+                        records[index].caseNumber,
+                      if (records[index].court?.isNotEmpty == true)
+                        records[index].court,
+                      if (clientNames[records[index].clientId] != null)
+                        clientNames[records[index].clientId],
+                    ].join(' · '),
+                    status: records[index].status,
+                    tint: const Color(0xFFE9F1EB),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-class ClientsPage extends StatelessWidget {
+class ClientsPage extends ConsumerWidget {
   const ClientsPage({super.key});
   @override
-  Widget build(BuildContext context) => PageFrame(
-    title: 'Clients',
-    subtitle: 'Keep client details and matter relationships organized.',
-    action: FilledButton.icon(
-      onPressed: () => showCreateDialog(context, 'client'),
-      icon: const Icon(Icons.person_add_alt_1, size: 17),
-      label: const Text('Add client'),
-      style: FilledButton.styleFrom(
-        backgroundColor: forest,
-        foregroundColor: Colors.white,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final clients = ref.watch(clientsProvider);
+    return PageFrame(
+      title: 'Clients',
+      subtitle: 'Keep client details and matter relationships organized.',
+      action: FilledButton.icon(
+        onPressed: () => showClientDialog(context, ref),
+        icon: const Icon(Icons.person_add_alt_1, size: 17),
+        label: const Text('Add client'),
+        style: FilledButton.styleFrom(
+          backgroundColor: forest,
+          foregroundColor: Colors.white,
+        ),
       ),
-    ),
-    child: _SectionCard(
-      title: 'Your clients  ·  3',
-      child: Column(
-        children: const [
-          _ClientRow(
-            name: 'Rohan Sharma',
-            detail: '2 active matters · Mumbai',
-            initials: 'RS',
-          ),
-          Divider(height: 1),
-          _ClientRow(
-            name: 'Mehta Industries Pvt. Ltd.',
-            detail: '1 active matter · Mumbai',
-            initials: 'MI',
-          ),
-          Divider(height: 1),
-          _ClientRow(
-            name: 'Ayesha Khan',
-            detail: '1 active matter · Pune',
-            initials: 'AK',
-          ),
-        ],
+      child: _SectionCard(
+        title: clients.hasValue
+            ? 'Your clients  ·  ${clients.value!.length}'
+            : 'Your clients',
+        child: clients.when(
+          loading: () => const _LoadingRecords(),
+          error: (error, _) => _RecordError(message: apiErrorMessage(error)),
+          data: (records) => records.isEmpty
+              ? const _EmptyRecords(
+                  icon: Icons.people_outline,
+                  title: 'No clients yet',
+                  detail: 'Add your first client to start organizing matters.',
+                )
+              : Column(
+                  children: [
+                    for (var index = 0; index < records.length; index++) ...[
+                      if (index > 0) const Divider(height: 1),
+                      _ClientRow(
+                        name: records[index].name,
+                        detail:
+                            [
+                              if (records[index].email?.isNotEmpty == true)
+                                records[index].email,
+                              if (records[index].phone?.isNotEmpty == true)
+                                records[index].phone,
+                            ].join(' · ').isEmpty
+                            ? 'Client'
+                            : [
+                                if (records[index].email?.isNotEmpty == true)
+                                  records[index].email,
+                                if (records[index].phone?.isNotEmpty == true)
+                                  records[index].phone,
+                              ].join(' · '),
+                        initials: _initials(records[index].name),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ClientRow extends StatelessWidget {
@@ -1107,34 +1064,13 @@ class CalendarPage extends StatelessWidget {
       icon: const Icon(Icons.calendar_today_outlined, size: 15),
       label: const Text('December 2026'),
     ),
-    child: _SectionCard(
+    child: const _SectionCard(
       title: 'Upcoming',
-      child: Column(
-        children: const [
-          _HearingRow(
-            day: '27',
-            month: 'DEC',
-            title: 'Sharma v. State of Maharashtra',
-            court: 'Bombay High Court · Court 12',
-            time: '10:30 AM',
-          ),
-          Divider(height: 1),
-          _HearingRow(
-            day: '29',
-            month: 'DEC',
-            title: 'Mehta Industries v. Rao',
-            court: 'City Civil Court, Mumbai',
-            time: '11:00 AM',
-          ),
-          Divider(height: 1),
-          _HearingRow(
-            day: '30',
-            month: 'DEC',
-            title: 'Khan v. Municipal Corporation',
-            court: 'District Court, Pune',
-            time: '2:15 PM',
-          ),
-        ],
+      child: _EmptyRecords(
+        icon: Icons.event_available_outlined,
+        title: 'No hearing dates yet',
+        detail:
+            'Hearing and calendar management is the next product milestone.',
       ),
     ),
   );
@@ -1222,56 +1158,332 @@ class AiPage extends StatelessWidget {
   );
 }
 
-Future<void> showCreateDialog(BuildContext context, String kind) async {
-  final name = TextEditingController();
-  final second = TextEditingController();
-  await showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(kind == 'matter' ? 'Create a matter' : 'Add a client'),
-      content: SizedBox(
-        width: 380,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: InputDecoration(
-                labelText: kind == 'matter' ? 'Matter title' : 'Client name',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: second,
-              decoration: InputDecoration(
-                labelText: kind == 'matter'
-                    ? 'Court / case number'
-                    : 'Email or phone',
-              ),
-            ),
-          ],
+String _initials(String value) => value
+    .split(RegExp(r'\s+'))
+    .where((part) => part.isNotEmpty)
+    .take(2)
+    .map((part) => part[0].toUpperCase())
+    .join();
+
+class _LoadingRecords extends StatelessWidget {
+  const _LoadingRecords();
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(28),
+    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+  );
+}
+
+class _RecordError extends StatelessWidget {
+  const _RecordError({required this.message});
+  final String message;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(18),
+    child: Text(message, style: const TextStyle(color: Color(0xFFB4473D))),
+  );
+}
+
+class _EmptyRecords extends StatelessWidget {
+  const _EmptyRecords({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
+  final IconData icon;
+  final String title;
+  final String detail;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+    child: Column(
+      children: [
+        Icon(icon, color: forest, size: 24),
+        const SizedBox(height: 9),
+        Text(
+          title,
+          style: const TextStyle(color: ink, fontWeight: FontWeight.w700),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (name.text.trim().isEmpty) return;
-            Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '${kind == 'matter' ? 'Matter' : 'Client'} details captured for setup. Connect the API to save records.',
-                ),
-              ),
-            );
-          },
-          child: const Text('Continue'),
-        ),
+        const SizedBox(height: 4),
+        Text(detail, textAlign: TextAlign.center),
       ],
     ),
   );
+}
+
+Future<void> showClientDialog(BuildContext context, WidgetRef? ref) async {
+  if (ref == null) return;
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final phone = TextEditingController();
+  String? error;
+  var busy = false;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        title: const Text('Add a client'),
+        content: SizedBox(
+          width: 390,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Client name *'),
+              ),
+              const SizedBox(height: 11),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email (optional)',
+                ),
+              ),
+              const SizedBox(height: 11),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone (optional)',
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    error!,
+                    style: const TextStyle(
+                      color: Color(0xFFB4473D),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (name.text.trim().length < 2) {
+                      setDialogState(() => error = 'Enter the client name.');
+                      return;
+                    }
+                    setDialogState(() {
+                      busy = true;
+                      error = null;
+                    });
+                    try {
+                      await ref
+                          .read(apiClientProvider)
+                          .createClient(
+                            name: name.text,
+                            email: email.text,
+                            phone: phone.text,
+                          );
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext, true);
+                      }
+                    } catch (exception) {
+                      setDialogState(() {
+                        busy = false;
+                        error = apiErrorMessage(exception);
+                      });
+                    }
+                  },
+            child: busy
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save client'),
+          ),
+        ],
+      ),
+    ),
+  );
+  name.dispose();
+  email.dispose();
+  phone.dispose();
+  if (saved == true && context.mounted) {
+    ref.invalidate(clientsProvider);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Client added.')));
+  }
+}
+
+Future<void> showMatterDialog(
+  BuildContext context,
+  WidgetRef ref,
+  List<ClientRecord> clients,
+) async {
+  if (clients.isEmpty) return;
+  final title = TextEditingController();
+  final court = TextEditingController();
+  final caseNumber = TextEditingController();
+  var selectedClientId = clients.first.id;
+  String? matterType;
+  String? error;
+  var busy = false;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        title: const Text('Create a matter'),
+        content: SizedBox(
+          width: 410,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: title,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Matter title *',
+                  ),
+                ),
+                const SizedBox(height: 11),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedClientId,
+                  decoration: const InputDecoration(labelText: 'Client *'),
+                  items: clients
+                      .map(
+                        (client) => DropdownMenuItem(
+                          value: client.id,
+                          child: Text(
+                            client.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedClientId = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 11),
+                TextField(
+                  controller: court,
+                  decoration: const InputDecoration(
+                    labelText: 'Court (optional)',
+                  ),
+                ),
+                const SizedBox(height: 11),
+                TextField(
+                  controller: caseNumber,
+                  decoration: const InputDecoration(
+                    labelText: 'Case number (optional)',
+                  ),
+                ),
+                const SizedBox(height: 11),
+                DropdownButtonFormField<String>(
+                  initialValue: matterType,
+                  decoration: const InputDecoration(
+                    labelText: 'Matter type (optional)',
+                  ),
+                  items:
+                      const [
+                            'Civil',
+                            'Criminal',
+                            'Commercial',
+                            'Family',
+                            'Other',
+                          ]
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(value),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (value) =>
+                      setDialogState(() => matterType = value),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      error!,
+                      style: const TextStyle(
+                        color: Color(0xFFB4473D),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (title.text.trim().length < 3) {
+                      setDialogState(() => error = 'Enter a matter title.');
+                      return;
+                    }
+                    setDialogState(() {
+                      busy = true;
+                      error = null;
+                    });
+                    try {
+                      await ref
+                          .read(apiClientProvider)
+                          .createMatter(
+                            clientId: selectedClientId,
+                            title: title.text,
+                            court: court.text,
+                            caseNumber: caseNumber.text,
+                            matterType: matterType,
+                          );
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext, true);
+                      }
+                    } catch (exception) {
+                      setDialogState(() {
+                        busy = false;
+                        error = apiErrorMessage(exception);
+                      });
+                    }
+                  },
+            child: busy
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save matter'),
+          ),
+        ],
+      ),
+    ),
+  );
+  title.dispose();
+  court.dispose();
+  caseNumber.dispose();
+  if (saved == true && context.mounted) {
+    ref.invalidate(mattersProvider);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Matter created.')));
+  }
 }

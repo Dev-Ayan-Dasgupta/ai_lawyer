@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:web/web.dart' as web;
 
 const _sessionStorageKey = 'counselos.session.v1';
@@ -11,10 +13,13 @@ Future<String?> loadStoredSession() async {
   // Migrate sessions written by the previous SharedPreferences web adapter.
   final legacy = storage.getItem(_legacyStorageKey);
   if (legacy != null) {
-    storage.setItem(_sessionStorageKey, legacy);
+    final decodedLegacy = jsonDecode(legacy);
+    final sessionJson = decodedLegacy is String ? decodedLegacy : legacy;
+    storage.setItem(_sessionStorageKey, sessionJson);
     storage.removeItem(_legacyStorageKey);
+    return sessionJson;
   }
-  return legacy;
+  return null;
 }
 
 Future<void> saveStoredSession(String value) async {

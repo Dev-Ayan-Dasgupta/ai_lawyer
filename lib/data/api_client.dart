@@ -182,6 +182,49 @@ class MatterStoryRecord {
       );
 }
 
+class MatterContactRecord {
+  const MatterContactRecord({
+    required this.id,
+    required this.matterId,
+    required this.kind,
+    required this.name,
+    this.counsel,
+    this.phone,
+    this.email,
+    this.address,
+    this.notes,
+    this.court,
+    this.courtRoom,
+  });
+
+  final String id;
+  final String matterId;
+  final String kind;
+  final String name;
+  final String? counsel;
+  final String? phone;
+  final String? email;
+  final String? address;
+  final String? notes;
+  final String? court;
+  final String? courtRoom;
+
+  factory MatterContactRecord.fromJson(Map<String, dynamic> json) =>
+      MatterContactRecord(
+        id: json['id'] as String,
+        matterId: json['matter_id'] as String,
+        kind: json['kind'] as String,
+        name: json['name'] as String,
+        counsel: json['counsel'] as String?,
+        phone: json['phone'] as String?,
+        email: json['email'] as String?,
+        address: json['address'] as String?,
+        notes: json['notes'] as String?,
+        court: json['court'] as String?,
+        courtRoom: json['court_room'] as String?,
+      );
+}
+
 class ApiClient {
   ApiClient({Dio? dio})
     : dio =
@@ -299,6 +342,43 @@ class ApiClient {
     return response.data!
         .map((row) => MatterStoryRecord.fromJson(row as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<List<MatterContactRecord>> getMatterContacts(String matterId) async {
+    final response = await dio.get<List<dynamic>>(
+      '/matters/$matterId/contacts',
+    );
+    return response.data!
+        .map((row) => MatterContactRecord.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<MatterContactRecord> updateMatterContact({
+    required String matterId,
+    required String kind,
+    required String name,
+    String? counsel,
+    String? phone,
+    String? email,
+    String? address,
+    String? notes,
+    String? court,
+    String? courtRoom,
+  }) async {
+    final response = await dio.put<Map<String, dynamic>>(
+      '/matters/$matterId/contacts/$kind',
+      data: {
+        'name': name.trim(),
+        'counsel': counsel?.trim(),
+        'phone': phone?.trim(),
+        'email': email?.trim(),
+        'address': address?.trim(),
+        'notes': notes?.trim(),
+        'court': court?.trim(),
+        'court_room': courtRoom?.trim(),
+      },
+    );
+    return MatterContactRecord.fromJson(response.data!);
   }
 
   Future<MatterStoryRecord> createMatterStory({
@@ -500,4 +580,10 @@ final matterDetailProvider = FutureProvider.autoDispose
 final matterStoryProvider = FutureProvider.autoDispose
     .family<List<MatterStoryRecord>, String>(
       (ref, matterId) => ref.watch(apiClientProvider).getMatterStory(matterId),
+    );
+
+final matterContactsProvider = FutureProvider.autoDispose
+    .family<List<MatterContactRecord>, String>(
+      (ref, matterId) =>
+          ref.watch(apiClientProvider).getMatterContacts(matterId),
     );

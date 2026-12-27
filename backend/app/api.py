@@ -4,7 +4,7 @@ import secrets
 import smtplib
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -20,6 +20,7 @@ from app.models import (
     Firm,
     FirmRole,
     Matter,
+    MatterContact,
     MatterStoryEntry,
     PasswordResetToken,
     User,
@@ -30,6 +31,8 @@ from app.schemas import (
     ClientRead,
     LoginRequest,
     MatterCreate,
+    MatterContactRead,
+    MatterContactUpsert,
     MatterDetailRead,
     MatterRead,
     MatterStoryCreate,
@@ -353,6 +356,60 @@ def create_matter_story(
     db.commit()
     db.refresh(entry)
     return entry
+
+
+@router.get("/matters/{matter_id}/contacts", response_model=list[MatterContactRead])
+def list_matter_contacts(matter_id: str, user: CurrentUser, db: Db) -> list[MatterContact]:
+    matter = db.scalar(select(Matter.id).where(Matter.id == matter_id, Matter.firm_id == user.firm_id))
+    if not matter:
+        raise HTTPException(status_code=404, detail="Matter not found in this firm")
+    return list(
+        db.scalars(
+            select(MatterContact)
+            .where(MatterContact.matter_id == matter_id, MatterContact.firm_id == user.firm_id)
+            .order_by(MatterContact.kind)
+        )
+    )
+
+
+@router.put(
+    "/matters/{matter_id}/contacts/{contact_type}", response_model=MatterContactRead
+)
+def upsert_matter_contact(
+    matter_id: str,
+    contact_type: Literal["client", "opposing_party", "judge"],
+    payload: MatterContactUpsert,
+    user: CurrentUser,
+    db: Db,
+) -> MatterContact:
+    matter = db.scalar(select(Matter.id).where(Matter.id == matter_id, Matter.firm_id == user.firm_id))
+    if not matter:
+        raise HTTPException(status_code=404, detail="Matter not found in this firm")
+    contact = db.scalar(
+        select(MatterContact).where(
+            MatterContact.matter_id == matter_id,
+            MatterContact.firm_id == user.firm_id,
+            MatterContact.kind == contact_type,
+        )
+    )
+    if contact is None:
+        contact = MatterContact(
+            firm_id=user.firm_id,
+            matter_id=matter_id,
+            kind=contact_type,
+            name=payload.name.strip(),
+        )
+        db.add(contact)
+    for field in ("counsel", "phone", "email", "address", "notes", "court", "court_room"):
+        value = getattr(payload, field)
+        setattr(contact, field, value.strip() if value else None)
+    contact.name = payload.name.strip()
+    contact.updated_at = datetime.now(UTC)
+    db.flush()
+    audit(db, user, "matter.contact.updated", "matter_contact", contact.id)
+    db.commit()
+    db.refresh(contact)
+    return contact
 
 
 @router.get("/health")

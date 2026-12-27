@@ -126,3 +126,30 @@ class MatterStoryRead(BaseModel):
     billable: bool
     event_at: datetime | None
     created_at: datetime
+
+
+class MatterContactUpsert(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    counsel: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=320)
+    address: str | None = None
+    notes: str | None = None
+    court: str | None = Field(default=None, max_length=240)
+    court_room: str | None = Field(default=None, max_length=120)
+
+
+class MatterContactRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    matter_id: str
+    kind: str
+    name: str
+    counsel: str | None
+    phone: str | None
+    email: str | None
+    address: str | None
+    notes: str | None
+    court: str | None
+    court_room: str | None
+    updated_at: datetime

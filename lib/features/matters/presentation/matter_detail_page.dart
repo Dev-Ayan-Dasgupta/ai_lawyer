@@ -9,6 +9,7 @@ import '../../../core/widgets/page_frame.dart';
 import '../../../core/widgets/record_widgets.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../data/api_client.dart';
+import 'matter_contacts_tab.dart';
 import 'matter_story_tab.dart';
 
 class MatterDetailPage extends ConsumerStatefulWidget {
@@ -142,6 +143,8 @@ class _MatterDetailPageState extends ConsumerState<MatterDetailPage> {
                 matter: matter,
                 onOpenContacts: () => setState(() => selectedTab = 'Contacts'),
               )
+            else if (selectedTab == 'Contacts')
+              MatterContactsTab(matter: matter)
             else
               SectionCard(
                 title: selectedTab,
